@@ -84,7 +84,7 @@
   function url(a) { a = String(a); return a.indexOf('my:') === 0 ? MY + a.slice(3) + '.mp3' : /^\d+$/.test(a) ? BASE + 'subak/' + Math.floor(a / 1000) + '/' + a + '.mp3' : BASE + a + '.mp3'; }
   function clr() { if (window.MdSnd) window.MdSnd.stop(); /* 組合音另有播放器，換音或關字卡時要一起停 */ if (cur) cur.classList.remove('load', 'playing'); cur = null; }
   function seq(L) { var i = 0; (function nx() { if (i < L.length) { var x = L[i++]; play(x.dataset.play, x, nx); } })(); } // 依序播：每塊播完才播下一塊
-  function sylSeq(b) { seq([].slice.call(b.parentElement.querySelectorAll('.pi[data-play],.pf[data-play]')).concat(b)); } // 字卡喇叭：聲母→韻母→整個音節接著播
+  function sylSeq(b) { seq([].slice.call(b.closest('.sy').querySelectorAll('.pi[data-play],.pf[data-play]')).concat(b)); } // 字卡喇叭：聲母→韻母→整個音節接著播
   function play(a, el, cb) {
     var my = ++tok; clr(); try { au.pause(); } catch (e) {}
     cur = el || null; if (cur) { cur.classList.remove('err'); cur.classList.add('load'); }
@@ -182,7 +182,7 @@
       '<h2 class="sec">看影片學台語</h2><section class="prac c5">' + Object.keys(E.SER).map(function (k) { return '<button data-go="video" data-sub="' + k + '"><span class="ic2">🎬</span><b>' + E.SER[k][0] + '</b><span>' + E.SER[k][1] + '</span><small><i>' + n(E.V.filter(function (v) { return v.k === k; }).length) + ' 支</i></small></button>'; }).join('') + '</section>' +
       '<h2 class="sec">練習入口</h2><section class="prac">' + Object.keys(E.pool).map(function (t) { return '<button data-act="drill" data-t="' + t + '"><span class="ic2">' + ic[t] + '</span><b>' + C.TYPES[t] + '</b><small><i>' + n(did(t)) + ' / ' + n(E.pool[t].length) + '</i></small></button>'; }).join('') + '</section>' +
       '<h2 class="sec">詞彙主題</h2><section class="prac">' + E.themes.map(function (t, i) { return '<button data-go="words" data-sub="' + i + '"' + (i ? '' : ' class="core"') + '><span class="ic2">' + ti[i] + '</span><b>' + t + '</b><small><i>' + n(E.W.filter(function (w) { return w.th === i; }).length) + ' 詞</i></small></button>'; }).join('') + '</section>' +
-      '<footer><span class="src">聲母、韻母錄音與 14 課圖卡：詹宗龍《台羅拼音系統》。<br>詞目、解說、例句與錄音：<a href="https://sutian.moe.edu.tw/" target="_blank" rel="noopener">教育部《臺灣台語常用詞辭典》</a>（CC BY-NC-ND 2.5 TW）。<br>影片：' + ['yz', 'jq', 'yk', 'nw'].filter(function (k) { return E.SER[k]; }).map(function (k) { return '<a href="' + esc(E.SER[k][2]) + '" target="_blank" rel="noopener">' + E.SER[k][1] + '</a>'; }).join('、') + '，以官方播放器嵌入，著作權屬原單位；更新到 ' + (window.TJV ? window.TJV.day : '') + '。<br>學習進度只存在這台裝置。</span><span class="visit nw" id="visit">' + visitText() + '</span><span class="nw cp">© 2026 詹宗龍（臺中明道中學）</span></footer></div>';
+      '<footer><span class="src">聲母、韻母錄音與 14 課圖卡：詹宗龍《台羅拼音系統》。<br>詞目、解說、例句與錄音：<a href="https://sutian.moe.edu.tw/" target="_blank" rel="noopener">教育部《臺灣台語常用詞辭典》</a>（CC BY-NC-ND 2.5 TW）。<br>影片：' + ['yz', 'jq', 'yk', 'nw'].filter(function (k) { return E.SER[k]; }).map(function (k) { return '<a href="' + esc(E.SER[k][2]) + '" target="_blank" rel="noopener">' + E.SER[k][1] + '</a>'; }).join('、') + '，以官方播放器嵌入，著作權屬原單位；更新到 ' + (window.TJV ? window.TJV.day : '') + '。<br>翻譯：詹宗龍<a href="https://cyril-mingdao.github.io/taigi-translate/" target="_blank" rel="noopener">台語翻譯系統</a>，標「網友」的講法來自 iTaigi 愛台語（CC0）；整句合成音：意傳科技。<br>學習進度只存在這台裝置。</span><span class="visit nw" id="visit">' + visitText() + '</span><span class="nw cp">© 2026 詹宗龍（臺中明道中學）</span></footer></div>';
     if (mem) toast('這個瀏覽器不能儲存，關閉後進度會消失');
   };
 
@@ -269,33 +269,38 @@
   /* ---------- 詞卡 ---------- */
   /* 拼音字卡：聲母、韻母用詹老師自己錄的音，聲調播口訣字，音節與整詞播教育部錄音 */
   function tile(k, a, b, sm) { return a ? '<button class="pt ' + k + '" data-play="' + esc(a) + '"><b class="tl">' + b + '</b><small>' + sm + '</small></button>' : '<span class="pt ' + k + '"><b class="tl">' + b + '</b><small>' + sm + '</small></span>'; }
+  /* 教育部台語辭典連結：題庫裡有同字同音的詞條就直達該頁，其餘開辭典查詢頁 */
+  function moe(h, t, id) { if (!id && t) { var c = (E.byHan[h] || []).filter(function (x) { return x.t.toLowerCase() === t.toLowerCase(); })[0]; if (c) id = c.id; } return 'https://sutian.moe.edu.tw/zh-hant/' + (id ? 'su/' + id + '/' : 'tshiau/?lui=tai_su&tsha=' + encodeURIComponent(h)); }
+  function moeA(h, t, id) { return '<a class="mz" href="' + moe(h, t, id) + '" target="_blank" rel="noopener" title="到教育部台語辭典查「' + esc(h) + '」">' + esc(h) + '</a>'; }
   function sylTable(w) {
     var sd = C.sandhi(w.t, w.h, E.idx.sandhi[w.id] ? 'ok' : ''), many = sd.list.length > 1, h = Array.from(w.h).filter(function (c) { return !/[\s，。！？、]/.test(c); }), al = h.length === sd.list.length, Z = E.Z;
     if (sd.list.length > 8) return '';
     var sh = many && sd.sure;
-    return '<h3>拼音字卡</h3><div class="pz' + (sd.list.length > 2 ? ' m3' : '') + '">' + sd.list.map(function (p, i) {
+    return '<h3>拼音字卡<small>點漢字查辭典</small></h3><div class="pz' + (sd.list.length > 2 ? ' m3' : '') + '">' + sd.list.map(function (p, i) {
       var T = C.TONE[p.tone], u = ((window.TJ.U || {})[p.base] || {})[p.tone], f = p.finBare, has = Z.F[f] != null && f !== 'ooh';
-      return '<div class="sy"><div class="tz">' + (p.ini ? tile('pi', 'my:initial/' + p.ini, p.ini, Z.I[p.ini]) : '') + tile('pf', has ? 'my:final/' + f : '', f, (Z.F[f] || '韻母') + (/[ptkh]$/.test(f) ? '・短' : '')) +
-        (p.light ? tile('tn', '', '輕', '輕聲') : tile('tn', T && T[4], p.tone, T ? T[0] : '')) + '</div><button class="sb" data-play="' + esc(p.light || !u ? 'tl:' + p.s : u[2]) + '">' + (al ? esc(h[i]) + ' ' : '') + '<span class="tl">' + esc(p.s) + '</span>' + I.spk + '</button>' +
+      return '<div class="sy' + (many && !i ? ' cur' : '') + '"><div class="tz">' + (p.ini ? tile('pi', 'my:initial/' + p.ini, p.ini, Z.I[p.ini]) : '') + tile('pf', has ? 'my:final/' + f : '', f, (Z.F[f] || '韻母') + (/[ptkh]$/.test(f) ? '・短' : '')) +
+        (p.light ? tile('tn', '', '輕', '輕聲') : tile('tn', T && T[4], p.tone, T ? T[0] : '')) + '</div><div class="sbr">' + (al ? moeA(h[i], p.s) : '') + '<button class="sb" data-play="' + esc(p.light || !u ? 'tl:' + p.s : u[2]) + '"><span class="tl">' + esc(p.s) + '</span>' + I.spk + '</button></div>' +
         (sh && !p.light && p.to !== p.tone ? '<span class="sd">在詞裡唸第 ' + p.to + ' 調' + contour(p.to, '#c62828') + '</span>' : '') + '</div>';
-    }).join('') + '</div><button class="btn o sp1" data-act="spell">拼給我聽</button>' + (many && !sh ? '<p class="note">這個詞的變調要看詞的結構，請以錄音為準。</p>' : '');
+    }).join('') + '</div><button class="btn o sp1" data-act="spell">拼給我聽</button>'; // 沒把握的詞，「以錄音為準」寫在變調說明裡
   }
   /* 變調規則動畫（版面與紅箭頭沿用詹老師 spell 網站）：本調轉紅，紅色由箭尾刷到箭頭，指向變調後的調號；多音節輪流播 */
-  var SDN = { 1: [100, 62], 2: [300, 62], 4: [500, 62], 5: [205, 200], 7: [100, 338], 3: [300, 338], 8: [500, 338] },
-    SDA = [[1, 7, 100, 200, 0, 116], [2, 1, 200, 62, 90, 60], [3, 2, 300, 200, 180, 116], [4, 2, 400, 62, 90, 60], [4, 8, 514, 200, 0, 116], [5, 7, 151, 270, 45, 40], [7, 3, 200, 338, -90, 60], [8, 3, 400, 338, 90, 60], [8, 4, 486, 200, 180, 116]];
+  var SDV = { h: 388, N: { 1: [100, 62], 2: [300, 62], 4: [500, 62], 5: [205, 200], 7: [100, 338], 3: [300, 338], 8: [500, 338] }, m: 200, L: 116, d: [151, 270, 40], t: [176, 206, 236] };
+  function sdArr(v) { var a = v.N[1][1], b = v.N[7][1]; return [[1, 7, 100, v.m, 0, v.L], [2, 1, 200, a, 90, 60], [3, 2, 300, v.m, 180, v.L], [4, 2, 400, a, 90, 60], [4, 8, 514, v.m, 0, v.L], [5, 7, v.d[0], v.d[1], 45, v.d[2]], [7, 3, 200, b, -90, 60], [8, 3, 400, b, 90, 60], [8, 4, 486, v.m, 180, v.L]]; }
+  var SDA = sdArr(SDV);
   function sdTo(p) { var h = /h$/.test(p.finBare); return { 1: 7, 2: 1, 3: 2, 4: h ? 2 : 8, 5: 7, 7: 3, 8: h ? 3 : 4 }[p.tone] || 0; }
-  function sdSvg(x) {
-    var ar = SDA.map(function (a) { var on = x.a && a[0] === x.n && a[1] === x.to, L = a[5], d = 'M0 ' + -L / 2 + 'V' + (L / 2 - 4), hd = 'M-11 ' + (L / 2 - 15) + 'L0 ' + (L / 2 - 3) + 'L11 ' + (L / 2 - 15), g = '<path d="' + d + '"/><path d="' + hd + '"/>';
+  function sdSvg(x) { return sdOne(x, SDV); }
+  function sdOne(x, v) {
+    var SDN = v.N, ar = sdArr(v).map(function (a) { var on = x.a && a[0] === x.n && a[1] === x.to, L = a[5], d = 'M0 ' + -L / 2 + 'V' + (L / 2 - 4), hd = 'M-11 ' + (L / 2 - 15) + 'L0 ' + (L / 2 - 3) + 'L11 ' + (L / 2 - 15), g = '<path d="' + d + '"/><path d="' + hd + '"/>';
       return '<g transform="translate(' + a[2] + ' ' + a[3] + ') rotate(' + a[4] + ')"><g class="ab">' + g + '</g>' + (on ? '<g class="ar"><path class="al" pathLength="1" d="' + d + '"/><path class="ah" d="' + hd + '"/></g>' : '') + '</g>'; }).join('');
     var nd = Object.keys(SDN).map(function (k) { var c = SDN[k], T = C.TONE[k], on = +k === x.n, to = x.to && x.to !== x.n && +k === x.to; return '<g class="nd' + (on ? ' on' : to ? ' to' : '') + '" data-play="' + T[4] + '" transform="translate(' + c[0] + ' ' + c[1] + ')"><title>聽「' + T[2] + '」</title><rect x="-57" y="-41" width="114" height="82" rx="16"/><image href="img/tone/' + k + '.webp" x="-9" y="-31" width="62" height="62"/><text x="-32" y="19">' + k + '</text></g>'; }).join('');
-    return '<svg class="sdm" viewBox="38 6 524 388" role="img" aria-label="變調規則：1 變 7，7 變 3，3 變 2，2 變 1，5 變 7；收 h 的 4 變 2、8 變 3；收 p t k 的 4 和 8 互換">' + ar + '<text class="lb" x="400" y="38">h</text><text class="lb" x="400" y="314">h</text><text class="lb" x="546" y="176">p</text><text class="lb" x="546" y="206">t</text><text class="lb" x="546" y="236">k</text>' + nd + '</svg>';
+    return '<svg class="sdm" viewBox="38 6 524 ' + v.h + '" role="img" aria-label="變調規則：1 變 7，7 變 3，3 變 2，2 變 1，5 變 7；收 h 的 4 變 2、8 變 3；收 p t k 的 4 和 8 互換">' + ar + '<text class="lb" x="400" y="' + (SDN[1][1] - 18) + '">h</text><text class="lb" x="400" y="' + (SDN[7][1] - 18) + '">h</text>' + ['p', 't', 'k'].map(function (k, i) { return '<text class="lb" x="546" y="' + v.t[i] + '">' + k + '</text>'; }).join('') + nd + '</svg>';
   }
   function sdList(w, sd, h, al) {
     var L = sd.list, one = L.length === 1, aaa = L.length === 3 && h[0] === h[1] && h[1] === h[2];
     return L.map(function (p, i) {
       var g = sdTo(p), c = al ? '「' + h[i] + '」' : p.s + ' ', x = { h: al ? h[i] : p.s, n: p.tone, to: 0, a: 0 };
       if (p.light) { x.n = 0; x.c = c + '唸輕聲，不變調。'; return x; } if (!g) { x.c = c + '是第 ' + p.tone + ' 調，請以錄音為準。'; return x; }
-      if (one) { x.to = g; x.a = 1; x.c = '單獨唸第 ' + p.tone + ' 調；後面還有字，就變第 ' + g + ' 調。'; }
+      if (one) { x.to = g; x.a = 1; x.c = '單獨\u2060唸第 ' + p.tone + ' 調；後面還有字，就變第 ' + g + ' 調。'; }
       else if (p.why === '仔前變調') { x.to = p.to; x.a = SDA.some(function (a) { return a[0] === p.tone && a[1] === p.to; }) && g === p.to; x.c = c + '在「仔」前面：' + (p.to === p.tone ? '還是第 ' + p.tone + ' 調。' : '第 ' + p.tone + ' 調變第 ' + p.to + ' 調。'); }
       else if (i === L.length - 1) x.c = c + '在詞尾，唸第 ' + p.tone + ' 調，不變。'; else if (p.why === '輕聲前不變') x.c = c + '後面是輕聲，還是唸第 ' + p.tone + ' 調。';
       else { x.to = g; x.a = 1; x.c = sd.sure ? c + '不在詞尾：第 ' + p.tone + ' 調變第 ' + g + ' 調。' : '一般規則：第 ' + p.tone + ' 調變第 ' + g + ' 調。' + (aaa ? '三疊字另有規則，' : '') + '這個詞以錄音為準。'; }
@@ -304,21 +309,89 @@
   }
   function sdBox(w, sd) {
     if (sd.list.length > 8) return ''; var h = Array.from(w.h).filter(function (c) { return !/[\s，。！？、]/.test(c); }), L = sdList(w, sd, h, h.length === sd.list.length);
-    return '<div class="pd"><h3>變調規則</h3><div class="sdr" data-i="0" data-l="' + esc(JSON.stringify(L)) + '">' + '<div class="sdt">' + (L.length > 1 ? '<div class="sdc">' + L.map(function (x, i) { return '<button data-act="sdp" data-k="' + i + '"' + (i ? '' : ' class="on"') + '>' + esc(x.h) + (x.a || x.to ? '<i>' + x.n + (x.to !== x.n ? '→' + x.to : '') + '</i>' : '<i>' + (x.n || '輕') + '</i>') + '</button>'; }).join('') + '</div>' : '') + '<p class="sdx">' + sdCap(L) + '</p></div><div class="sdg">' + sdSvg(L[0]) + '</div></div></div>';
+    return '<div class="pd"><div class="sdr" data-i="0" data-l="' + esc(JSON.stringify(L)) + '">' + '<div class="sdt"><h3>變調規則</h3>' + (L.length > 1 ? '<div class="sdc">' + L.map(function (x, i) { return '<button data-act="sdp" data-k="' + i + '"' + (i ? '' : ' class="on"') + '>' + esc(x.h) + (x.a || x.to ? '<i>' + x.n + (x.to !== x.n ? '→' + x.to : '') + '</i>' : '<i>' + (x.n || '輕') + '</i>') + '</button>'; }).join('') + '</div>' : '') + '<p class="sdx">' + sdCap(L) + '</p></div><div class="sdg">' + sdSvg(L[0]) + '</div></div></div>';
   }
-  function sdCap(L, i) { return L.map(function (x, k) { return '<span' + (k === (i || 0) ? ' class="on"' : '') + '>' + esc(x.c.replace(/第 (\d) 調/g, '第\u00a0$1\u00a0調')).replace(/[^。；]+[。；]?/g, '<b>$&</b>') + '</span>'; }).join(''); } // 每句都先佔位，換句時版面不跳
-  function sdShow(b, i) { var L = JSON.parse(b.dataset.l); b.dataset.i = i; b.querySelector('.sdg').innerHTML = sdSvg(L[i]); b.querySelector('.sdx').innerHTML = sdCap(L, i); b.querySelectorAll('.sdc button').forEach(function (x, k) { x.classList.toggle('on', k === i); }); }
-  setInterval(function () { document.querySelectorAll('.sdr:not([data-pin])').forEach(function (b) { if (!b.offsetParent || document.hidden || b.querySelector('.playing,.load')) return; var n = b.querySelectorAll('.sdc button').length; if (n > 1) sdShow(b, (+b.dataset.i + 1) % n); }); }, 3600);
+  /* 字卡、說明、變調圖放同一個等大格子：直式 2 欄（7 字以上 3 欄）、橫式依字數 3～5 欄；剛好排滿，說明沒有格子可放時就排成下面一行 */
+  function pbBox(n) {
+    var pc = n > 6 ? 3 : 2, lc = [0, 3, 4, 4, 3, 3, 4, 4, 5][n] || 4, f = function (c) { var full = n + 2 <= Math.ceil((n + 1) / c) * c; return [c, Math.ceil((n + 1) / c), full]; }, P = f(pc), L = f(lc);
+    return '<div class="pb' + (P[2] ? ' tp' : '') + (L[2] ? ' tl' : '') + (n > 8 ? ' nog' : '') + '" style="--pc:' + P[0] + ';--pr:' + P[1] + ';--lc:' + L[0] + ';--lr:' + L[1] + '">';
+  }
+  function sdCap(L, i) { return L.map(function (x, k) { return '<span' + (k === (i || 0) ? ' class="on"' : '') + '>' + esc(x.c.replace(/第 (\d) 調/g, '第\u00a0$1\u00a0調')).replace(/詞尾|輕聲|錄音|規則|前面|還有字|為準/g, function (m) { return m.split('').join('\u2060'); }).replace(/[^。；：]+[。；：]?/g, '<b>$&</b>') + '</span>'; }).join(''); } // 每句都先佔位，換句時版面不跳
+  function sdShow(b, i) { var L = JSON.parse(b.dataset.l); b.dataset.i = i; b.querySelector('.sdg').innerHTML = sdSvg(L[i]); b.querySelector('.sdx').innerHTML = sdCap(L, i); b.querySelectorAll('.sdc button').forEach(function (x, k) { x.classList.toggle('on', k === i); }); var P = b.closest('.pb'); if (P) P.querySelectorAll('.sy').forEach(function (x, k) { x.classList.toggle('cur', k === i); }); } // 正在說明的那個字，上面的字卡同步亮紅框
+  document.addEventListener('click', function (e) { var y = e.target.closest && e.target.closest('.pb .sy'), r = y && y.closest('.pb').querySelector('.sdr'); if (!r || !r.querySelector('.sdc')) return; r.dataset.pin = 1; sdShow(r, [].indexOf.call(y.parentNode.children, y)); }, true); // 點哪張字卡就看哪個字的變調
+  setInterval(function () { document.querySelectorAll('.sdr:not([data-pin])').forEach(function (b) { if (!b.offsetParent || document.hidden || (b.closest('.pb') || b).querySelector('.playing,.load')) return; var n = b.querySelectorAll('.sdc button').length; if (n > 1) sdShow(b, (+b.dataset.i + 1) % n); }); }, 3600);
 
+  function dfH(w, c) { return '<p class="' + c + '">' + (w.pos ? '<span class="pos">' + esc(w.pos) + '</span>' : '') + (w.d ? esc(w.d) : '與華語同詞，重點在發音。') + '</p>'; } // df2：寬螢幕把解釋放在詞的右邊，省下一整列
   function wordHtml(w, o) {
     o = o || {}; var c = E.byId[w.id], sd = C.sandhi(w.t, w.h, E.idx.sandhi[w.id] ? 'ok' : ''), acc = (window.TJ.acc || {})[w.id], a = w.a || 'tl:' + w.t;
     var exs = c ? c.s.slice(0, o.teach ? 1 : 3) : [], ac = '';
     if (acc && !o.teach) { var m = {}; acc.forEach(function (v, i) { (m[v] = m[v] || []).push(window.TJ.accH[i]); }); ac = '<h3>各地唸法</h3><div class="tags">' + Object.keys(m).map(function (k) { return '<span><b class="tl">' + esc(k) + '</b> ' + m[k].join('、') + '</span>'; }).join('') + '</div>'; }
-    return '<div class="wd' + (exs.length || ac ? '' : ' noex') + '" data-t="b"><div class="wh"><span class="hz">' + esc(w.h) + '</span><span class="tl">' + esc(w.t) + '</span><span class="sp">' + spk(a) + '<button class="btn o" data-act="slow" aria-pressed="' + !!st.opt.slow + '">' + (st.opt.slow ? '慢速中' : '慢速') + '</button>' + (c ? favBtn('w' + w.id) : '') + '</span></div>' +
-      '<p class="df">' + (w.pos ? '<span class="pos">' + esc(w.pos) + '</span>' : '') + (w.d ? esc(w.d) : '與華語同詞，重點在發音。') + '</p>' +
-      '<div class="wtabs">' + [['b', '拼音'], ['d', '變調'], ['a', '例句'], ['c', '跟讀']].map(function (t) { return t[0] !== 'a' && sd.list.length > 8 ? '' : '<button class="chip' + (t[0] === 'b' ? ' on' : '') + '" data-act="wtab" data-k="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div><div class="cols"><div class="pb"><div class="p1">' + sylTable(w) + ac + '</div>' + sdBox(w, sd) + '</div><div class="pa">' + (exs.length ? '<h3>例句</h3>' + exs.map(function (i) { var s = E.S[i]; return '<div class="ex">' + spk(s.a, 'sm') + '<div>' + sent(s.g) + '<p>' + esc(s.z) + '</p></div></div>'; }).join('') : '') + '</div></div>' +
-      vBtns(w) + (sd.list.length <= 8 ? micBox(w, sd, a) : '') +
+    return '<div class="wd' + (exs.length || ac ? '' : ' noex') + '" data-t="b"><div class="wh"><span class="hz">' + moeA(w.h, w.t, w.id) + '</span><span class="tl">' + esc(w.t) + '</span>' + dfH(w, 'df2') + '<span class="sp">' + spk(a) + '<button class="btn o" data-act="slow" aria-pressed="' + !!st.opt.slow + '">' + (st.opt.slow ? '慢速中' : '慢速') + '</button><button class="btn trb" data-act="trans">翻譯</button>' + (c ? favBtn('w' + w.id) : '') + '</span></div>' +
+      dfH(w, 'df') +
+      '<div class="wtabs">' + [['b', '拼音'], ['a', '例句'], ['c', '跟讀'], ['t', '翻譯']].map(function (t) { return t[0] !== 'a' && sd.list.length > 8 ? '' : '<button class="chip' + (t[0] === 'b' ? ' on' : '') + '" data-act="wtab" data-k="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div><div class="cols">' + pbBox(sd.list.length) + '<div class="p1">' + sylTable(w) + '</div>' + sdBox(w, sd) + (ac ? '<div class="ac">' + ac + '</div>' : '') + '</div><div class="pa">' + (exs.length ? '<h3>例句</h3>' + exs.map(function (i) { var s = E.S[i]; return '<div class="ex">' + spk(s.a, 'sm') + '<div>' + sent(s.g) + '<p>' + esc(s.z) + '</p></div></div>'; }).join('') : '') + '</div></div>' +
+      trBox(w, c) + vBtns(w) + (sd.list.length <= 8 ? micBox(w, sd, a) : '') +
       (o.teach ? '' : '<p class="note">' + (w.id ? '<a href="https://sutian.moe.edu.tw/zh-hant/su/' + w.id + '/" target="_blank" rel="noopener" style="color:inherit">看教育部辭典原頁</a>' : '辭典沒有這個詞條，發音由單字錄音組合。') + '</p>') + '</div>';
+  }
+  /* ---------- 翻譯（v9）：引擎與詞庫直接取用詹老師「台語翻譯系統」，用到才載入，那邊每週更新這裡自動跟上 ---------- */
+  var TRB = 'https://cyril-mingdao.github.io/taigi-translate/', trP = null, trNum = false, TRS = ['你吃飽了嗎？', '今天天氣很好，我想要去海邊。', '我們一起去公園玩好不好？', '這個多少錢？太貴了！'];
+  function trJs(f) { return new Promise(function (ok, no) { var e = document.createElement('script'); e.src = TRB + f; e.onload = ok; e.onerror = function () { e.remove(); no(); }; document.head.appendChild(e); }); }
+  function trLoad() {
+    if (!trP) trP = Promise.all([trJs('dict.js'), trJs('taigi-mt.js')]).then(function () {
+      window.TaigiMT.init(window.TAIGI_DICT); window.TAIGI_DICT = null; var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = TRB + 'fonts/tauhu.css'; document.head.appendChild(l);
+      var again = function () { document.querySelectorAll('.tr').forEach(function (x) { if (x._c && !x._touch) trRun(x, 1); }); };
+      trJs('sent.js').then(function () { window.TaigiMT.addSentences(window.TAIGI_SENT); window.TAIGI_SENT = null; again(); }, function () {});
+      trJs('itaigi.js').then(function () { window.TaigiMT.addItaigi(window.TAIGI_IT); window.TAIGI_IT = null; }, function () {});
+    }, function (e) { trP = null; throw e; });
+    return trP;
+  }
+  function trBox(w, c) {
+    var z = c && c.s.length ? E.S[c.s[0]].z : ''; if (!z || z.length > 40) z = TRS[(w.id || 0) % TRS.length];
+    return '<div class="tr"><form class="trf"><button type="button" class="chip trd" data-act="trdir" title="切換翻譯方向">華→台</button><textarea class="trq" rows="1" maxlength="40" autocomplete="off" enterkeyhint="go" aria-label="輸入要翻譯的句子">' + esc(z) + '</textarea><button type="button" class="trm" data-act="trmic" title="語音輸入（講華語）" aria-label="語音輸入"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button><button class="btn">翻譯</button></form><div class="tro"></div></div>';
+  }
+  function trOpen(d) { var x = d.querySelector('.tr'); if (!x._c) trRun(x); }
+  function trDir(x) { x.querySelector('.trd').textContent = x._rev ? '台→華' : '華→台'; x.querySelector('.trm').hidden = !!x._rev; }
+  function trRun(x, bg) {
+    var q = x.querySelector('.trq').value.trim(), o = x.querySelector('.tro'), my = x._n = (x._n || 0) + 1; if (!q) { x._c = null; o.innerHTML = '<p class="trw">先輸入要翻譯的句子。</p>'; fitAll(); return; }
+    if (!bg && !window.TaigiMT) o.innerHTML = '<p class="trw">翻譯詞庫載入中…</p>';
+    trLoad().then(function () { if (my !== x._n) return; var T = window.TaigiMT; x._c = x._rev ? T.reverse(q) : T.translate(q); x._zh = x._rev ? x._c.zh : q; x._c.zh = x._zh; x._mem = !!x._c.memory; x._i = -1; x._touch = !bg && x._used; trDraw(x); },
+      function () { if (my !== x._n) return; o.innerHTML = '<p class="trw">翻譯詞庫載入失敗，請檢查網路後再按一次「翻譯」。</p>'; fitAll(); });
+  }
+  function trHan(x) { var c = x._c; return c ? x._mem && c.memory ? c.memory[1] : c.han : ''; }
+  function trTl(x) { var c = x._c; return c ? x._mem && c.memory ? c.memory[2] || window.TaigiMT.romanize(c.memory[1]) : c.tl : ''; }
+  function trT(t) { return trNum ? window.TaigiMT.toNumeric(t) : t; }
+  /* 整句臺羅照字數分回各詞；分不回去就整句顯示，不亂配 */
+  function trSplit(L, tl) {
+    var S = [], m, re = /(-{0,2})([A-Za-z\u00c0-\u024f\u0300-\u036f\u1e00-\u1eff\u207f]+)/g, k = 0, tot = 0, cn = function (h) { return (h.match(/[\u2e80-\u9fff\uf900-\ufaff]|[\ud840-\ud8ff][\udc00-\udfff]/g) || []).length; };
+    while (m = re.exec(tl)) S.push(m); L.forEach(function (t) { tot += t.raw ? 0 : cn(t.tg); }); if (tot !== S.length) return null;
+    return L.map(function (t) { if (t.raw) return ''; return S.slice(k, k += cn(t.tg)).map(function (a, i) { return (i || a[1] === '--' ? a[1] || ' ' : '') + a[2]; }).join(''); });
+  }
+  function trGlue(L, f) { var o = []; L.forEach(function (t, i) { var h = f(t, i); if (!h) return; if (t.raw && o.length) o[o.length - 1].push(h); else o.push([h]); }); return o.map(function (a) { return a.length > 1 ? '<span class="gk">' + a.join('') + '</span>' : a[0]; }).join(''); }
+  function trFit() { document.querySelectorAll('.trq').forEach(function (q) { if (!q.offsetParent) return; q.rows = 1; if (q.scrollHeight > q.clientHeight + 2) q.rows = 2; }); }
+  function trFit2() { var up = 0; document.querySelectorAll('.trq').forEach(function (q) { if (q.offsetParent && q.rows < 4 && q.scrollHeight > q.clientHeight + 2) { q.rows++; up = 1; } }); return up; } // 句子放不下就變兩行，看得到整句
+  function trDraw(x) {
+    var c = x._c, T = window.TaigiMT, o = x.querySelector('.tro'), mem = x._mem && c.memory, L = mem ? T.reverse(c.memory[1]).tokens : c.tokens, P = trSplit(L, trTl(x)), s;
+    if (!P && !mem) P = L.map(function (t) { return t.tl; });
+    s = P ? '<div class="sent trs">' + trGlue(L, function (t, i) { return t.raw ? '<span class="gw p">' + esc(t.tg) + '</span>' : !t.tg ? '' : '<button type="button" class="gw' + (i === x._i ? ' on' : '') + (!mem && t.alts && t.alts.length > 1 ? ' al' : '') + '" data-act="trpick" data-i="' + i + '">' + esc(t.tg) + '<span class="tl">' + esc(trT(P[i])) + '</span></button>'; }) + '</div>' : '<div class="sent trs"><span class="gw p">' + esc(trHan(x)) + '<span class="tl">' + esc(trT(trTl(x))) + '</span></span></div>';
+    if (x._rev) s += '<p class="trz"><b>華語</b>' + esc(c.zh || '') + '</p>';
+    var t = L[x._i], url = 'https://hapsing.ithuan.tw/bangtsam?taibun=' + encodeURIComponent(trTl(x).replace(/\s+/g, ' ').trim());
+    if (t) { var al = mem ? [] : (t.alts || []).map(function (a, k) { return [a, k]; }).filter(function (a) { return a[0].tg; }).slice(0, 6); s += '<div class="trc"><b>' + esc(t.tg) + '</b><button type="button" class="chip on" data-pen="' + esc(t.tg + '|' + P[x._i].replace(/^-+/, '')) + '">看詞卡</button><a class="chip" href="' + moe(t.tg, P[x._i]) + '" target="_blank" rel="noopener">查辭典</a>' + (al.length > 1 ? '<span>換講法</span>' + al.map(function (a) { return '<button type="button" class="chip' + (a[0].tg === t.tg ? ' cu' : '') + '" data-act="trset" data-k="' + a[1] + '">' + esc(a[0].tg) + (a[0].src === 'i' ? '<small>網友</small>' : '') + '</button>'; }).join('') : '') + '</div>'; }
+    s += '<div class="trb2"><button type="button" class="chip on" data-act="trsay">▶ 逐詞錄音</button><button type="button" class="chip" data-act="trit" data-u="' + esc(url) + '">▶ 整句合成音</button><a class="chip" href="' + esc(url) + '" rel="noopener" title="下載整句語音 MP3（意傳科技）">下載語音</a><button type="button" class="chip" data-act="trcopy" data-k="h">複製漢字</button><button type="button" class="chip" data-act="trcopy" data-k="t">複製臺羅</button><button type="button" class="chip" data-act="trnum">' + (trNum ? '改調符' : '改數字調') + '</button>' + (c.memory ? '<button type="button" class="chip" data-act="trmem">' + (mem ? '改逐詞翻譯' : '改辭典例句') + '</button>' : '') + '</div>';
+    if (!t) { var ex = T.examples(L.filter(function (k) { return !k.raw && k.tg; }).map(function (k) { return k.tg; }).sort(function (a, b) { return b.length - a.length; }), 2, 1).filter(function (r) { return r[1] !== trHan(x) && r[1].length <= 24; })[0]; if (ex) s += '<div class="ex tre">' + (ex[3] ? spk(ex[3], 'sm') : '') + '<div><div class="h">' + esc(ex[1]) + '</div><div class="tl">' + esc(trT(ex[2] || T.romanize(ex[1]))) + '</div><p>' + esc(ex[0]) + '</p></div></div>'; }
+    o.innerHTML = s + '<p class="trw">' + (mem ? '<b>這句是教育部辭典例句。</b>' : '機器翻譯不會百分之百正確，') + (mem ? '' : '<b>請校對後再使用。</b>') + '<b>點詞可以看詞卡、換講法。</b></p>'; fitAll();
+  }
+  function trCopy(t) { if (!t) return; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).catch(function () { var a = document.createElement('textarea'), ok; a.value = t; document.body.appendChild(a); a.select(); ok = document.execCommand('copy'); a.remove(); if (!ok) throw 0; }).then(function () { toast('已複製'); }, function () { toast('複製失敗，請長按文字自行選取'); }); }
+  function trIt(b) { // 意傳科技「媠聲」整句合成，免費展示服務，一分鐘約 3 句；同一句重聽用瀏覽器快取
+    if (b.classList.contains('playing')) { tok++; clr(); au.pause(); return; } var my = ++tok; clr(); try { au.pause(); } catch (e) {} cur = b; b.classList.add('load'); au.src = b.dataset.u; au.playbackRate = au.defaultPlaybackRate = st.opt.slow ? 0.72 : 1;
+    var bad = function (e) { if (my !== tok || e && e.name === 'AbortError') return; clr(); toast('整句語音一分鐘約可合成 3 句，請稍等再試'); };
+    au.onplaying = function () { if (my === tok && cur) { cur.classList.remove('load'); cur.classList.add('playing'); } }; au.onended = function () { if (my === tok) clr(); }; au.onerror = function () { bad(); }; var p = au.play(); if (p && p.catch) p.catch(bad);
+  }
+  var trR = null;
+  function trMic(b) {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition, x = b.closest('.tr'), q = x.querySelector('.trq'); if (!SR) { toast('這個瀏覽器不支援語音輸入，請用 Chrome、Edge 或 Safari'); return; } if (trR) { trR.stop(); return; }
+    tok++; clr(); try { au.pause(); } catch (e) {} trR = new SR(); trR.lang = 'zh-TW'; trR.interimResults = true; var fin = false;
+    trR.onresult = function (e) { var t = ''; for (var i = 0; i < e.results.length; i++) { t += e.results[i][0].transcript; if (e.results[i].isFinal) fin = true; } q.value = t.slice(0, 40); };
+    trR.onerror = function (e) { toast({ 'not-allowed': '沒有麥克風權限，請允許使用麥克風', 'service-not-allowed': '沒有麥克風權限，請允許使用麥克風', 'no-speech': '沒有聽到聲音，請再試一次', 'audio-capture': '找不到麥克風', network: '語音輸入需要連上網路' }[e.error] || '語音輸入失敗，請改用打字'); };
+    trR.onend = function () { trR = null; b.classList.remove('rec'); if (fin && x.isConnected) trRun(x); }; try { trR.start(); b.classList.add('rec'); } catch (e) { trR = null; toast('語音輸入開不起來，請改用打字'); }
   }
   function vBtns(w) { var L = (E.vOf[w.id] || []).slice(0, 4); return L.length ? '<div class="vw"><h3>影片</h3><div class="pair">' + L.map(function (v) { return '<button data-vin="' + v.id + '">▶ ' + E.SER[v.k][0] + '</button>'; }).join('') + '</div></div>' : ''; }
   function addSheet(key, name, html) { // 疊一張；已經開過的就退回那一張。下面那張只藏起來，影片、分頁、捲動位置都還在
@@ -359,7 +432,7 @@
   }
   var MICTIP = '按下開始錄，再按一次結束。錄音只留在這個頁面，不會上傳。';
   function bindMic(root) { var b = root.querySelector('.mic .note'); if (b) b.textContent = MICTIP; }
-  function stopRec() { if (R && R.mr && R.mr.state === 'recording') { try { R.mr.stop(); } catch (e) {} } if (R && R.stream) R.stream.getTracks().forEach(function (t) { t.stop(); }); }
+  function stopRec() { if (trR) { try { trR.abort(); } catch (e) {} }  if (R && R.mr && R.mr.state === 'recording') { try { R.mr.stop(); } catch (e) {} } if (R && R.stream) R.stream.getTracks().forEach(function (t) { t.stop(); }); }
   function rec1(btn) {
     var box = btn.closest('.mic'), note = box.querySelector('.note');
     if (R && R.mr && R.mr.state === 'recording') { R.mr.stop(); return; }
@@ -411,7 +484,7 @@
   }
   function rtop() { return '<div class="rtop"><button class="xbtn" data-act="quit">結束</button>' + bar(run.i, run.items.length) + (run.items[run.i].key ? '<span class="lv d' + E.diff(run.items[run.i].key) + '" title="難易度">' + '易中難'[E.diff(run.items[run.i].key)] + '</span>' : '') + '<span>' + (run.i + 1) + ' / ' + run.items.length + '</span></div>'; }
   function teach(w) {
-    main.innerHTML = '<div class="run">' + rtop() + '<div class="card teach">' + wordHtml(w, { teach: 1 }) + '</div><div class="fb"><span class="say2">先聽，再跟著唸。</span><button class="btn" data-act="next">會了，下一個</button></div></div>'; bindMic(main); fitAll();
+    main.innerHTML = '<div class="run tch">' + rtop() + '<div class="card teach">' + wordHtml(w, { teach: 1 }) + '</div><div class="fb"><span class="say2">先聽，再跟著唸。</span><button class="btn" data-act="next">會了，下一個</button></div></div>'; bindMic(main); fitAll();
     if (!st.w[w.id]) st.w[w.id] = [0, day()]; save(); auto(w.a);
   }
   function auto(a) { var b = main.querySelector('[data-play="' + String(a).replace(/"/g, '') + '"]'); setTimeout(function () { if (b && b.isConnected) play(a, b); }, 180); }
@@ -446,9 +519,12 @@
     if (!e) return; max = max || 1; e.style.setProperty('--z', max); if (!over(e)) return; var lo = min || 0.4, hi = max, i, m;
     for (i = 0; i < 7; i++) { m = (lo + hi) / 2; e.style.setProperty('--z', m); if (over(e)) hi = m; else lo = m; } e.style.setProperty('--z', lo);
   }
+  function fitTz(d) { // 拼音磚的字比磚寬（例：uann、iap）：整張卡的磚一起縮到剛好
+    var L = [].slice.call(d.querySelectorAll('.tz')).filter(function (x) { return x.offsetParent; }), z = 1; L.forEach(function (x) { x.style.zoom = ''; }); L.forEach(function (x) { if (x.scrollWidth > x.clientWidth) z = Math.min(z, x.clientWidth / x.scrollWidth * 0.98); }); if (z < 1) L.forEach(function (x) { x.style.zoom = z.toFixed(3); });
+  }
   function fitCard(e) { // 縮到 75% 以下字會太小：改成分頁，每頁一屏
-    var d = e && e.querySelector('.wd'); if (!d) return; var mx = e.classList.contains('teach') ? 1.7 : innerWidth > 820 ? 1.35 : 1; d.classList.remove('tabbed'); fitZ(e, 0.4, mx); // 學習卡放大到填滿
-    if (+e.style.getPropertyValue('--z') < (innerWidth > 820 && innerHeight > 700 ? 0.75 : 0.88)) { d.classList.add('tabbed'); fitZ(e, 0.4, mx); }
+    var d = e && e.querySelector('.wd'); if (!d) return; var mx = innerWidth <= 560 && d.dataset.t === 'b' ? 1 : e.classList.contains('teach') ? 1.7 : innerWidth > 820 ? 1.35 : 1, tr = d.dataset.t === 't'; if (tr) d.dataset.t = 'b'; /* 要不要分頁看字卡本身，翻譯畫面不影響 */ d.classList.remove('tabbed'); var W = innerWidth > 820 && innerHeight > 700 ? 0.85 : 0.88; fitZ(e, 0.4, mx); // 學習卡放大到填滿
+    if (+e.style.getPropertyValue('--z') < W) { d.classList.add('tabbed'); if (!tr) fitZ(e, 0.4, mx); } if (tr) { d.dataset.t = 't'; d.classList.remove('lean'); fitZ(e, 0.4, mx); if (+e.style.getPropertyValue('--z') < 0.72) { d.classList.add('lean'); fitZ(e, 0.4, mx); } /* 句子太長：先收掉相關例句，字才不會太小 */ } fitTz(d);
   }
   function fitF(e, max, min) { for (var f = max; f >= min; f -= 0.5) { e.style.fontSize = f + 'px'; if (!over(e)) return; } }
   function fitDay() { // 今日一句：和影片卡一樣高，句子放大到剛好填滿，不留空白
@@ -459,11 +535,12 @@
     c.style.alignSelf = '';
   }
   function fitAll() {
-    fitDay();
+    fitDay(); trFit();
     var sg = main.querySelector('.stage'), sy = main.querySelector('.fb .say2'); if (sy) { if (sy._h) { sy.innerHTML = sy._h; sy._h = ''; } sy.style.fontSize = ''; if (over(sy)) fitF(sy, parseFloat(getComputedStyle(sy).fontSize), 11); if (over(sy)) { sy._h = sy.innerHTML; for (var lt = sy.lastChild; lt && lt.nodeType === 3 && over(sy) && lt.data.length > 4;) lt.data = lt.data.replace(/…$/, '').slice(0, -2) + '…'; } } /* 極小畫面縮到 11 還放不下：解說末尾用…收住，全文在詞卡 */
     fitZ(main.querySelector('.tiles'), 0.4, 2); fitCard(main.querySelector('.teach')); fitZ(main.querySelector('.flash>.card')); fitZ(main.querySelector('.done'));
     if (sg) { sg.style.setProperty('--z', 1); sg.classList.remove('tight', 'tight2'); fit1(); ['tight', 'tight2'].forEach(function (c) { if (sg.scrollHeight > sg.clientHeight + 1) { sg.classList.add(c); fit1(); } }); fitZ(sg); }
     if (!sheet.hidden) { var sh = sheetIn.querySelector('.vsh') ? null : sheetIn; if (sh) fitCard(sh); else reV(); }
+    for (var tn = 0; tn < 3 && trFit2(); tn++) { fitCard(main.querySelector('.teach')); if (!sheet.hidden) fitCard(sheetIn); } // 字卡縮放後輸入框變窄，再確認一次整句看得到
     if (sg && main.querySelector('.vid')) { reV(); fit1(); } // 影片決定標題區剩多高，標題字級要在影片之後再算
   }
   /* 選項：以整個框置中，四個用同一個字級放到最大；從大小看不出答案 */
@@ -637,7 +714,17 @@
   /* ---------- 事件 ---------- */
   var ACT = {
     vfull: function (b) { var e = b.closest('.vid'), r = e.requestFullscreen || e.webkitRequestFullscreen; if (document.fullscreenElement === e) { document.exitFullscreen(); return; } if (e.classList.contains('big')) { e.classList.remove('big'); fitAll(); return; } var f = function () { e.classList.add('big'); }; if (!r) return f(); var p = r.call(e); if (p && p.catch) p.catch(f); },
-    wtab: function (b) { var d = b.closest('.wd'); d.dataset.t = b.dataset.k; d.querySelectorAll('.wtabs .chip').forEach(function (x) { x.classList.toggle('on', x === b); }); fitAll(); },
+    wtab: function (b) { var d = b.closest('.wd'); d.dataset.t = b.dataset.k; d.querySelectorAll('.wtabs .chip').forEach(function (x) { x.classList.toggle('on', x === b); }); if (b.dataset.k === 't') trOpen(d); fitAll(); },
+    trans: function (b) { var d = b.closest('.wd'), on = d.dataset.t !== 't'; d.dataset.t = on ? 't' : 'b'; d.querySelectorAll('.wtabs .chip').forEach(function (x) { x.classList.toggle('on', x.dataset.k === d.dataset.t); }); b.textContent = on ? '看字卡' : '翻譯'; if (on) trOpen(d); fitAll(); },
+    trdir: function (b) { var x = b.closest('.tr'); x._rev = !x._rev; trDir(x); var c = x._c, q = x.querySelector('.trq'); if (c && c.tokens.length) q.value = x._rev ? trHan(x) : c.zh || x._zh || ''; trRun(x); },
+    trmic: function (b) { trMic(b); },
+    trpick: function (b) { var x = b.closest('.tr'); x._i = x._i === +b.dataset.i ? -1 : +b.dataset.i; trDraw(x); },
+    trset: function (b) { var x = b.closest('.tr'), c = x._c, k = c.tokens[x._i], a = k.alts[+b.dataset.k]; k.tg = a.tg; k.src = a.src; var z = c.zh; x._c = window.TaigiMT.finish(c.tokens, c.memory); x._c.zh = z; x._mem = false; trDraw(x); },
+    trmem: function (b) { var x = b.closest('.tr'); x._mem = !x._mem; x._i = -1; trDraw(x); },
+    trnum: function (b) { trNum = !trNum; document.querySelectorAll('.tr').forEach(function (x) { if (x._c) trDraw(x); }); },
+    trcopy: function (b) { var x = b.closest('.tr'); trCopy(b.dataset.k === 'h' ? trHan(x) : trT(trTl(x))); },
+    trsay: function (b) { play('tl:' + trTl(b.closest('.tr')), b); },
+    trit: function (b) { trIt(b); },
     close: function () { closeSheet(); sync(); }, back: back, quit: back, next: function () { if (run) { run.i++; step(); } },
     slow: function (b) { st.opt.slow = st.opt.slow ? 0 : 1; save(); document.querySelectorAll('[data-act=slow]').forEach(function (x) { x.textContent = st.opt.slow ? '慢速中' : '慢速'; x.setAttribute('aria-pressed', !!st.opt.slow); }); var p = b.parentElement.querySelector('.spk'); if (p) play(p.dataset.play, p); },
     lesson: function () { go('learn', lastTh); }, znext: function () { var i = +V.zero.n; if (i < E.Z.L.length) go('zero', i + 1); else go('learn'); }, zall: function () { seq([].slice.call(main.querySelectorAll('.zg [data-play]'))); },
@@ -668,14 +755,16 @@
     else if (d.go) go(d.go, d.sub, !!b.closest('#tabs'));
   });
   document.addEventListener('submit', function (e) {
-    e.preventDefault();
+    e.preventDefault(); if (e.target.className === 'trf') { var tx = e.target.closest('.tr'); tx._used = true; document.activeElement.blur(); trRun(tx); return; }
     if (e.target.id === 'typ') { var v = $('ti').value; if (run && !run.done && v.trim()) { $('ti').readOnly = true; var ok = run.q.accept.indexOf(C.norm(v)) >= 0; $('ti').style.background = ok ? '#c9f2d9' : '#ffd6d2'; settle(ok); } }
     if (e.target.id === 'vfind') { V.video.q = $('vq').value.trim(); V.video(VK); }
     if (e.target.id === 'find') { var q = $('fq').value; $('fr').innerHTML = '<div class="empty">查詢中…</div>'; dict().then(function () { var L = find(q); if (L.length) gain(3, 'q' + L[0].id, 10); $('fr').innerHTML = L.length ? '<div class="list">' + L.map(function (x) { return item(x); }).join('') + '</div>' : '<div class="empty">查不到「' + esc(q) + '」，換個說法再試。</div>'; }, function () { $('fr').innerHTML = '<div class="empty">詞庫載入失敗，請檢查網路後再查一次。</div>'; }); }
   });
   document.addEventListener('input', function (e) { if (e.target.id !== 'ti' || e.isComposing) return; var el = e.target, v = el.value; if (!/[A-Za-z][1-9]/.test(v)) return; var c = el.selectionStart, a = C.num2mark(v.slice(0, c)), b = C.num2mark(v.slice(c)); if (a + b !== v) { el.value = a + b; el.setSelectionRange(a.length, a.length); } });
   document.addEventListener('change', function (e) { if (e.target.id !== 'impf' || !e.target.files[0]) return; e.target.files[0].text().then(function (t) { var o = JSON.parse(t); if (!o || typeof o.xp !== 'number' || typeof o.w !== 'object') throw 0; st = merge(o); save(); go('mine'); toast('進度已匯入'); }).catch(function () { toast('這不是從零開始學台語的進度檔'); }); });
+  document.addEventListener('input', function (e) { if (e.target.className !== 'trq') return; e.target.closest('.tr')._used = true; if (/\n/.test(e.target.value)) e.target.value = e.target.value.replace(/\n/g, ''); fitAll(); });
   document.addEventListener('keydown', function (e) {
+    if (e.target.className === 'trq') { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); } if (e.key !== 'Escape') return; }
     var bg = document.querySelector('.vid.big'); if (e.key === 'Escape' && bg) { bg.classList.remove('big'); fitAll(); return; }
     if (e.key === 'Escape' && !sheet.hidden) { back(); return; }
     if (e.target.classList && e.target.classList.contains('gw') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
