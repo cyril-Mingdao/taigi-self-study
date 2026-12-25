@@ -123,21 +123,46 @@
   function n(x) { return Number(x).toLocaleString('en-US'); }
   function favBtn(k) { return '<button class="star ' + (st.fav[k] ? 'on' : '') + '" data-fav="' + k + '" aria-label="收藏" aria-pressed="' + !!st.fav[k] + '">' + I.star + '</button>'; }
 
-  /* ---------- 路由：非首頁只留一筆歷史，手機返回鍵先關詞卡、再回首頁 ---------- */
+  /* ---------- 路由：一層一筆歷史 ----------
+     PS＝頁面層（首頁 › 詞彙 › 主題 › 練習），SK＝視窗層（影片 › 詞卡 › 詞卡）。畫面以 PS、SK 為準，瀏覽器歷史由 sync() 對齊；
+     「返回」「結束」、Esc、手機返回鍵都走 up()：退一層，回到原來的捲動位置與分頁。歷史只在使用者點擊時新增，Android 才不會跳過。 */
   var V = {}, view = 'home', sub = null, TABS = [['learn', '⚡學習'], ['home', '🏠首頁'], ['zero', '🌱從零'], ['sound', '🔊發音'], ['words', '📚詞彙'], ['sents', '💬例句'], ['video', '🎬影片'], ['quiz', '📝測驗'], ['review', '🔁複習'], ['mine', '⭐我的']];
-  function show(v, s) {
+  var PS = [{ v: 'home' }], SK = [], hist = 0, busy = false;
+  function show(v, s, k) {
     if (v !== 'video' || s !== sub) V.video.q = '';
     view = V[v] ? v : 'home'; sub = s == null ? null : s; run = null; tok++; clr(); try { au.pause(); } catch (e) {} stopRec();
     $('tabs').innerHTML = TABS.map(function (t) { return '<button data-go="' + t[0] + '" class="' + (t[0] === view ? 'on' : '') + '"' + (t[0] === view ? ' aria-current="page"' : '') + '>' + t[1] + '</button>'; }).join('');
-    main.className = ''; main.scrollTop = 0; V[view](sub);
+    main.className = ''; main.scrollTop = 0; V[view](sub, k);
   }
-  function go(v, s) {
-    closeSheet(true); if (v === 'video' && s == null) s = VK || Object.keys(E.SER)[0]; var h = '#' + v + (s != null ? '/' + s : '');
-    if (v === 'home') { if (view !== 'home') { if (history.state && history.state.in) { history.back(); return; } history.replaceState(null, '', location.pathname + location.search); } show('home'); return; }
-    if (history.state && history.state.in) history.replaceState({ in: 1 }, '', h); else history.pushState({ in: 1 }, '', h);
-    show(v, s);
+  function top1() { return PS[PS.length - 1]; }
+  function isRun(p) { return p.over || p.v === 'learn' || p.v === 'review' || (p.v === 'zero' && p.s != null); } // 做完就過去的頁：往下一頁時不留在返回路上
+  function go(v, s, tab) {
+    closeSheet(true); if (v === 'video' && s == null) s = VK || Object.keys(E.SER)[0]; if (s === '') s = null;
+    var e = { v: v, s: s == null ? null : String(s) }, y = 0, at = -1, t = top1();
+    if (v === 'home') PS = [{ v: 'home' }]; else if (tab) PS = [{ v: 'home' }, e];
+    else {
+      PS.forEach(function (p, i) { if (!p.over && p.v === v && (p.s == null ? null : p.s) === e.s) at = i; });
+      if (at >= 0) { y = at < PS.length - 1 ? PS[at].y || 0 : 0; e = PS[at]; PS.length = at + 1; }
+      else { if (PS.length > 1 && (isRun(t) || (t.v === v && (t.s != null || (v !== 'words' && v !== 'zero'))))) PS.pop(); else t.y = main.scrollTop; PS.push(e); } // 同頁換分類＝取代，往內層＝疊上去
+    }
+    show(v, e.s, e.k); main.scrollTop = y; sync();
   }
-  window.addEventListener('popstate', function () { if (!sheet.hidden) { closeSheet(true); if (view !== 'home') { history.pushState({ in: 1 }, '', '#' + view + (sub != null ? '/' + sub : '')); return; } } show('home'); });
+  function enter() { var t = top1(); if (t.over) return; if (PS.length > 1 && isRun(t)) PS.pop(); else t.y = main.scrollTop; PS.push({ v: view, s: sub, over: 1 }); sync(); } // 從某頁開始一輪練習
+  function up() {
+    var q = $('tqrfull'), bg = document.querySelector('.vid.big'); if (q && !q.hidden) { q.click(); return; } if (bg) { bg.classList.remove('big'); fitAll(); return; }
+    if (SK.length) { popSheet(); return; } if (PS.length < 2) return;
+    PS.pop(); var p = top1(); show(p.v, p.s, p.k); main.scrollTop = p.y || 0;
+  }
+  function back() { up(); sync(); }
+  function sync() {
+    if (busy) return; var w = PS.length - 1 + SK.length, t = top1(), u = t.v === 'home' ? location.pathname + location.search : '#' + t.v + (t.s != null ? '/' + t.s : '');
+    if (w < hist) { clearTimeout(sync.t); sync.t = setTimeout(function () { var x = PS.length - 1 + SK.length; if (busy || x >= hist) return sync(); busy = true; history.go(x - hist); }, 40); return; } // 稍等一下：使用者剛按的返回還在路上時，不會多退一層
+    while (hist < w) { hist++; history.pushState({ d: hist }, '', u); } history.replaceState({ d: hist }, '', u);
+  }
+  window.addEventListener('popstate', function (e) {
+    var d = e.state && e.state.d || 0, k = hist - d; hist = d; if (busy) { busy = false; sync(); return; }
+    while (k-- > 0) up(); sync();
+  });
 
   /* ---------- 首頁 ---------- */
   var full = E.S.filter(function (s) { return /[。！？]$/.test(s.han) && s.tiles.length >= 3 && s.han.length <= 11; });
@@ -168,7 +193,7 @@
   function vRatio(v) { return v.tall ? 9 / 16 : 16 / 9; }
   function fitV(el) { // 寬、高兩個上限取小的，框的比例固定，不用 max-height 硬切
     var v = E.vById[el.dataset.v], p = el.parentElement, inQ = p.classList.contains('vslot'), W = p.clientWidth, H;
-    if (inQ) { var a = p.closest('.ask'), cs = getComputedStyle(a); H = a.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 52; var hd = Math.min(a.clientHeight * 0.24, 110), ok = (H - hd) * vRatio(v) >= (v.tall ? 170 : Math.min(W - 6, 300)); a.querySelector('.stage').style.display = ok ? '' : 'none'; H -= ok ? hd : -6; } else { var cd = sheetIn, mx = innerHeight * (innerWidth <= 700 ? 0.92 : 1) - (innerWidth <= 700 ? 8 : Math.min(60, innerWidth * 0.04) + 8); el.style.width = '100px'; el.querySelector('.vfr').style.height = '0'; var sd = cd.querySelector('.vside'), wide = innerWidth > 820 || innerHeight <= 460, pb = parseFloat(getComputedStyle(cd).paddingBottom); sd.style.setProperty('--z', 1); sd.style.maxHeight = '';
+    if (inQ) { var a = p.closest('.ask'), cs = getComputedStyle(a); H = a.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 52; var hd = Math.min(a.clientHeight * 0.24, 110), ok = (H - hd) * vRatio(v) >= (v.tall ? 170 : Math.min(W - 6, 300)); a.querySelector('.stage').style.display = ok ? '' : 'none'; H -= ok ? hd : -6; } else { var cd = p.closest('.card'), mx = innerHeight * (innerWidth <= 700 ? 0.92 : 1) - (innerWidth <= 700 ? 8 : Math.min(60, innerWidth * 0.04) + 8); el.style.width = '100px'; el.querySelector('.vfr').style.height = '0'; var sd = cd.querySelector('.vside'), wide = innerWidth > 820 || innerHeight <= 460, pb = parseFloat(getComputedStyle(cd).paddingBottom); sd.style.setProperty('--z', 1); sd.style.maxHeight = '';
       H = wide ? mx - (p.getBoundingClientRect().top - cd.getBoundingClientRect().top) - pb - 54 : mx - cd.scrollHeight - 8;
       if (!wide && H * vRatio(v) < W * 0.7) H = mx * 0.38; sd.style.maxHeight = Math.max(60, wide ? H + 44 : mx - (p.getBoundingClientRect().top - cd.getBoundingClientRect().top) - pb - 70 - Math.min(H, W / vRatio(v))) + 'px'; fitZ(sd, 0.4); }
     var w = Math.max(90, Math.min(W - 6, H * vRatio(v), v.tall ? 420 : 1100)); el.style.width = Math.floor(w) + 6 + 'px'; el.querySelector('.vfr').style.height = Math.floor(w / vRatio(v)) + 'px';
@@ -180,30 +205,30 @@
     var el = slot.firstChild, w = fitV(el);
     if (E.SER[v.k][3] || (location.protocol === 'file:' && v.k !== 'fb')) { /* 雙擊檔案開啟時沒有來源網址，YouTube 會回錯誤 153 */ el.querySelector('.vbar a').remove(); el.querySelector('.vbar button').outerHTML = '<a data-seen="' + v.id + '" href="' + vLink(v) + '" target="_blank" rel="noopener" title="看原影片" aria-label="看原影片">' + VI.link + '</a>'; el.querySelector('.vfr').innerHTML = '<a class="vgo" data-seen="' + v.id + '" href="' + vLink(v) + '" target="_blank" rel="noopener"><img alt="" src="https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg"><span>▶ 到 YouTube 看</span></a>'; return; }
     var f = document.createElement('iframe');
-    f.src = v.k === 'fb' ? 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(vLink(v)) + '&show_text=false&autoplay=false&width=' + w : 'https://www.youtube-nocookie.com/embed/' + v.id + '?rel=0&playsinline=1' + (v.s ? '&start=' + v.s : '');
+    f.src = v.k === 'fb' ? 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(vLink(v)) + '&show_text=false&autoplay=false&width=' + w : 'https://www.youtube-nocookie.com/embed/' + v.id + '?rel=0&playsinline=1&enablejsapi=1' + (v.s ? '&start=' + v.s : '');
     f.title = v.h; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen; web-share'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
     var t = setTimeout(function () { if (el.isConnected) { var b = document.createElement('div'); b.className = 'vfb'; b.innerHTML = '<span>影片還沒載入</span><a href="' + vLink(v) + '" target="_blank" rel="noopener">到原網頁看</a>'; el.querySelector('.vfr').appendChild(b); f._b = b; } }, 9000);
     f.onload = function () { clearTimeout(t); if (f._b) f._b.remove(); }; el.querySelector('.vfr').appendChild(f);
   }
   window.addEventListener('blur', function () { setTimeout(function () { var a = document.activeElement; if (a && a.tagName === 'IFRAME') { tok++; clr(); try { au.pause(); } catch (e) {} var b = a.closest('.vid'); if (b) saw(b.dataset.v, b); } }, 0); });
   function saw(id, el) { // 看過就記；頁內影片點開播放 20 秒後給 XP，另開原網頁的無法得知看多久，只給 2
-    st.vw[id] = 1; save(); if (!el) { gain(2, 'v' + id); return; } if (el._t) return;
+    st.vw[id] = 1; save(); if (!el) { gain(2, 'v' + id); return; } el._pl = 1; if (el._t) return;
     el._t = setTimeout(function () { el._t = 0; if (el.isConnected) gain(10, 'v' + id); }, 20000);
   }
   document.addEventListener('click', function (e) { var a = e.target.closest('[data-seen]'); if (a) saw(a.dataset.seen); });
-  function reV() { document.querySelectorAll('.vid').forEach(function (e) { if (!e.classList.contains('big') && document.fullscreenElement !== e) fitV(e); }); }
+  function reV() { document.querySelectorAll('.vid').forEach(function (e) { if (!e.closest('.card[hidden]') && !e.classList.contains('big') && document.fullscreenElement !== e) fitV(e); }); }
   document.addEventListener('fullscreenchange', function () { setTimeout(fitAll, 120); });
   function vCard(v, tag) { return '<button class="vc" data-vid="' + v.id + '"><span class="th">' + '<span>' + E.SER[v.k][0] + '</span><img loading="lazy" alt="" onerror="this.remove()" src="' + (v.k === 'fb' ? 'img/fb/' + v.id + '.webp' : 'https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg') + '">' + '</span><span class="in">' + (tag ? '<small style="margin:0">' + tag + '</small>' : '') + '<b>' + esc(v.h) + '</b>' + (v.t ? '<span class="tl">' + esc(v.t) + '</span>' : '') + '<small>' + E.SER[v.k][1] + (st.vw[v.id] ? '・看過' : '') + '</small></span></button>'; }
   function dayList() { return E.V.filter(function (v) { return v.k !== 'fb' && v.k !== 'nw' && !E.SER[v.k][3] && v.w.length && v.h.length + (v.t || '').length * 0.55 <= 14; }); } // 標題短的才放首頁，說明一行放得下
   function dayVideo() { var L = dayList(); return L.length ? L[hash('v' + day()) % L.length] : null; }
+  function vTitle(v) { var g = v.g; return g && g.map(function (x) { return x[0]; }).join('') === v.h ? g.map(function (x) { return x[0].length > 1 && x[0].length < 7 ? '<span class="nw">' + esc(x[0]) + '</span>' : esc(x[0]); }).join('') : esc(v.h); } // 標題不從詞中間斷行
   function openVideo(v) {
-    if (!v) return; tok++; clr(); try { au.pause(); } catch (e) {}
+    if (!v) return;
     var ws = v.w.map(byId).filter(Boolean), seg = v.g ? v.g.filter(function (g) { return g.length > 2; }) : [];
-    openWord.back = openWord.back || document.activeElement;
-    sheetIn.innerHTML = '<button class="close" data-act="close">關閉</button><div class="vsh"><h2>' + esc(v.h) + (v.t ? ' <span class="tl" style="font-weight:500">' + esc(v.t) + '</span>' : '') + '</h2><div class="vs"></div><div class="vside">' +
+    if (!addSheet('v' + v.id, '影片', '<div class="vsh"><h2>' + vTitle(v) + (v.t ? ' <span class="tl" style="font-weight:500">' + esc(v.t) + '</span>' : '') + '</h2><div class="vs"></div><div class="vside">' +
       (ws.length ? '<div class="list">' + ws.map(function (w) { return item(w); }).join('') + '</div>' : '') + (seg.length ? '<div class="pair">' + seg.map(function (g) { return '<button data-pen="' + esc(g[0] + '|' + g[1]) + '">' + esc(g[0]) + ' <span class="tl">' + esc(g[1]) + '</span></button>'; }).join('') + '</div>' : '') +
-      '<p class="note">來源：<a href="' + esc(E.SER[v.k][2]) + '" target="_blank" rel="noopener" style="color:inherit">' + E.SER[v.k][1] + '</a>，著作權屬原單位。</p></div></div>';
-    sheet.hidden = false; sheetIn.scrollTop = 0; mountV(sheetIn.querySelector('.vs'), v); sheetIn.querySelector('.close').focus({ preventScroll: true });
+      '<p class="note">來源：<a href="' + esc(E.SER[v.k][2]) + '" target="_blank" rel="noopener" style="color:inherit">' + E.SER[v.k][1] + '</a>，著作權屬原單位。</p></div></div>')) return;
+    mountV(sheetIn.querySelector('.vs'), v); sheetIn.querySelector('.close').focus({ preventScroll: true });
   }
   function vFor(q) { return q.v || (q.w && (E.vOf[q.w.id] || [])[0]) || (q.u && E.vHT[q.u.h + '|' + q.u.t.toLowerCase()]) || null; }
   V.video = function (k, m) {
@@ -255,19 +280,67 @@
         (sh && !p.light && p.to !== p.tone ? '<span class="sd">在詞裡唸第 ' + p.to + ' 調' + contour(p.to, '#c62828') + '</span>' : '') + '</div>';
     }).join('') + '</div><button class="btn o sp1" data-act="spell">拼給我聽</button>' + (many && !sh ? '<p class="note">這個詞的變調要看詞的結構，請以錄音為準。</p>' : '');
   }
+  /* 變調規則動畫（版面與紅箭頭沿用詹老師 spell 網站）：本調轉紅，紅色由箭尾刷到箭頭，指向變調後的調號；多音節輪流播 */
+  var SDN = { 1: [100, 62], 2: [300, 62], 4: [500, 62], 5: [205, 200], 7: [100, 338], 3: [300, 338], 8: [500, 338] },
+    SDA = [[1, 7, 100, 200, 0, 116], [2, 1, 200, 62, 90, 60], [3, 2, 300, 200, 180, 116], [4, 2, 400, 62, 90, 60], [4, 8, 514, 200, 0, 116], [5, 7, 151, 270, 45, 40], [7, 3, 200, 338, -90, 60], [8, 3, 400, 338, 90, 60], [8, 4, 486, 200, 180, 116]];
+  function sdTo(p) { var h = /h$/.test(p.finBare); return { 1: 7, 2: 1, 3: 2, 4: h ? 2 : 8, 5: 7, 7: 3, 8: h ? 3 : 4 }[p.tone] || 0; }
+  function sdSvg(x) {
+    var ar = SDA.map(function (a) { var on = x.a && a[0] === x.n && a[1] === x.to, L = a[5], d = 'M0 ' + -L / 2 + 'V' + (L / 2 - 4), hd = 'M-11 ' + (L / 2 - 15) + 'L0 ' + (L / 2 - 3) + 'L11 ' + (L / 2 - 15), g = '<path d="' + d + '"/><path d="' + hd + '"/>';
+      return '<g transform="translate(' + a[2] + ' ' + a[3] + ') rotate(' + a[4] + ')"><g class="ab">' + g + '</g>' + (on ? '<g class="ar"><path class="al" pathLength="1" d="' + d + '"/><path class="ah" d="' + hd + '"/></g>' : '') + '</g>'; }).join('');
+    var nd = Object.keys(SDN).map(function (k) { var c = SDN[k], T = C.TONE[k], on = +k === x.n, to = x.to && x.to !== x.n && +k === x.to; return '<g class="nd' + (on ? ' on' : to ? ' to' : '') + '" data-play="' + T[4] + '" transform="translate(' + c[0] + ' ' + c[1] + ')"><title>聽「' + T[2] + '」</title><rect x="-57" y="-41" width="114" height="82" rx="16"/><image href="img/tone/' + k + '.webp" x="-9" y="-31" width="62" height="62"/><text x="-32" y="19">' + k + '</text></g>'; }).join('');
+    return '<svg class="sdm" viewBox="38 6 524 388" role="img" aria-label="變調規則：1 變 7，7 變 3，3 變 2，2 變 1，5 變 7；收 h 的 4 變 2、8 變 3；收 p t k 的 4 和 8 互換">' + ar + '<text class="lb" x="400" y="38">h</text><text class="lb" x="400" y="314">h</text><text class="lb" x="546" y="176">p</text><text class="lb" x="546" y="206">t</text><text class="lb" x="546" y="236">k</text>' + nd + '</svg>';
+  }
+  function sdList(w, sd, h, al) {
+    var L = sd.list, one = L.length === 1, aaa = L.length === 3 && h[0] === h[1] && h[1] === h[2];
+    return L.map(function (p, i) {
+      var g = sdTo(p), c = al ? '「' + h[i] + '」' : p.s + ' ', x = { h: al ? h[i] : p.s, n: p.tone, to: 0, a: 0 };
+      if (p.light) { x.n = 0; x.c = c + '唸輕聲，不變調。'; return x; } if (!g) { x.c = c + '是第 ' + p.tone + ' 調，請以錄音為準。'; return x; }
+      if (one) { x.to = g; x.a = 1; x.c = '單獨唸第 ' + p.tone + ' 調；後面還有字，就變第 ' + g + ' 調。'; }
+      else if (p.why === '仔前變調') { x.to = p.to; x.a = SDA.some(function (a) { return a[0] === p.tone && a[1] === p.to; }) && g === p.to; x.c = c + '在「仔」前面：' + (p.to === p.tone ? '還是第 ' + p.tone + ' 調。' : '第 ' + p.tone + ' 調變第 ' + p.to + ' 調。'); }
+      else if (i === L.length - 1) x.c = c + '在詞尾，唸第 ' + p.tone + ' 調，不變。'; else if (p.why === '輕聲前不變') x.c = c + '後面是輕聲，還是唸第 ' + p.tone + ' 調。';
+      else { x.to = g; x.a = 1; x.c = sd.sure ? c + '不在詞尾：第 ' + p.tone + ' 調變第 ' + g + ' 調。' : '一般規則：第 ' + p.tone + ' 調變第 ' + g + ' 調。' + (aaa ? '三疊字另有規則，' : '') + '這個詞以錄音為準。'; }
+      return x;
+    });
+  }
+  function sdBox(w, sd) {
+    if (sd.list.length > 8) return ''; var h = Array.from(w.h).filter(function (c) { return !/[\s，。！？、]/.test(c); }), L = sdList(w, sd, h, h.length === sd.list.length);
+    return '<div class="pd"><h3>變調規則</h3><div class="sdr" data-i="0" data-l="' + esc(JSON.stringify(L)) + '">' + '<div class="sdt">' + (L.length > 1 ? '<div class="sdc">' + L.map(function (x, i) { return '<button data-act="sdp" data-k="' + i + '"' + (i ? '' : ' class="on"') + '>' + esc(x.h) + (x.a || x.to ? '<i>' + x.n + (x.to !== x.n ? '→' + x.to : '') + '</i>' : '<i>' + (x.n || '輕') + '</i>') + '</button>'; }).join('') + '</div>' : '') + '<p class="sdx">' + sdCap(L) + '</p></div><div class="sdg">' + sdSvg(L[0]) + '</div></div></div>';
+  }
+  function sdCap(L, i) { return L.map(function (x, k) { return '<span' + (k === (i || 0) ? ' class="on"' : '') + '>' + esc(x.c.replace(/第 (\d) 調/g, '第\u00a0$1\u00a0調')).replace(/[^。；]+[。；]?/g, '<b>$&</b>') + '</span>'; }).join(''); } // 每句都先佔位，換句時版面不跳
+  function sdShow(b, i) { var L = JSON.parse(b.dataset.l); b.dataset.i = i; b.querySelector('.sdg').innerHTML = sdSvg(L[i]); b.querySelector('.sdx').innerHTML = sdCap(L, i); b.querySelectorAll('.sdc button').forEach(function (x, k) { x.classList.toggle('on', k === i); }); }
+  setInterval(function () { document.querySelectorAll('.sdr:not([data-pin])').forEach(function (b) { if (!b.offsetParent || document.hidden || b.querySelector('.playing,.load')) return; var n = b.querySelectorAll('.sdc button').length; if (n > 1) sdShow(b, (+b.dataset.i + 1) % n); }); }, 3600);
+
   function wordHtml(w, o) {
     o = o || {}; var c = E.byId[w.id], sd = C.sandhi(w.t, w.h, E.idx.sandhi[w.id] ? 'ok' : ''), acc = (window.TJ.acc || {})[w.id], a = w.a || 'tl:' + w.t;
     var exs = c ? c.s.slice(0, o.teach ? 1 : 3) : [], ac = '';
     if (acc && !o.teach) { var m = {}; acc.forEach(function (v, i) { (m[v] = m[v] || []).push(window.TJ.accH[i]); }); ac = '<h3>各地唸法</h3><div class="tags">' + Object.keys(m).map(function (k) { return '<span><b class="tl">' + esc(k) + '</b> ' + m[k].join('、') + '</span>'; }).join('') + '</div>'; }
     return '<div class="wd' + (exs.length || ac ? '' : ' noex') + '" data-t="b"><div class="wh"><span class="hz">' + esc(w.h) + '</span><span class="tl">' + esc(w.t) + '</span><span class="sp">' + spk(a) + '<button class="btn o" data-act="slow" aria-pressed="' + !!st.opt.slow + '">' + (st.opt.slow ? '慢速中' : '慢速') + '</button>' + (c ? favBtn('w' + w.id) : '') + '</span></div>' +
       '<p class="df">' + (w.pos ? '<span class="pos">' + esc(w.pos) + '</span>' : '') + (w.d ? esc(w.d) : '與華語同詞，重點在發音。') + '</p>' +
-      '<div class="wtabs">' + [['b', '拼音字卡'], ['a', '例句'], ['c', '跟讀']].map(function (t) { return t[0] !== 'a' && sd.list.length > 8 ? '' : '<button class="chip' + (t[0] === 'b' ? ' on' : '') + '" data-act="wtab" data-k="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div><div class="cols"><div class="pb">' + sylTable(w) + ac + '</div><div class="pa">' + (exs.length ? '<h3>例句</h3>' + exs.map(function (i) { var s = E.S[i]; return '<div class="ex">' + spk(s.a, 'sm') + '<div>' + sent(s.g) + '<p>' + esc(s.z) + '</p></div></div>'; }).join('') : '') + '</div></div>' +
+      '<div class="wtabs">' + [['b', '拼音'], ['d', '變調'], ['a', '例句'], ['c', '跟讀']].map(function (t) { return t[0] !== 'a' && sd.list.length > 8 ? '' : '<button class="chip' + (t[0] === 'b' ? ' on' : '') + '" data-act="wtab" data-k="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div><div class="cols"><div class="pb"><div class="p1">' + sylTable(w) + ac + '</div>' + sdBox(w, sd) + '</div><div class="pa">' + (exs.length ? '<h3>例句</h3>' + exs.map(function (i) { var s = E.S[i]; return '<div class="ex">' + spk(s.a, 'sm') + '<div>' + sent(s.g) + '<p>' + esc(s.z) + '</p></div></div>'; }).join('') : '') + '</div></div>' +
       vBtns(w) + (sd.list.length <= 8 ? micBox(w, sd, a) : '') +
       (o.teach ? '' : '<p class="note">' + (w.id ? '<a href="https://sutian.moe.edu.tw/zh-hant/su/' + w.id + '/" target="_blank" rel="noopener" style="color:inherit">看教育部辭典原頁</a>' : '辭典沒有這個詞條，發音由單字錄音組合。') + '</p>') + '</div>';
   }
   function vBtns(w) { var L = (E.vOf[w.id] || []).slice(0, 4); return L.length ? '<div class="vw"><h3>影片</h3><div class="pair">' + L.map(function (v) { return '<button data-vin="' + v.id + '">▶ ' + E.SER[v.k][0] + '</button>'; }).join('') + '</div></div>' : ''; }
-  function openWord(w) { if (!w) return; sheetIn.innerHTML = '<button class="close" data-act="close">關閉</button>' + wordHtml(w); sheet.hidden = false; sheetIn.scrollTop = 0; bindMic(sheetIn); fitAll(); var pb = sheetIn.querySelector('.sp .spk'); if (pb) play(pb.dataset.play, pb); /* 點讀：開字卡就發音 */ openWord.back = openWord.back || document.activeElement; sheetIn.querySelector('.close').focus({ preventScroll: true }); gain(1, 'c' + (w.id || w.h + w.t)); }
-  function closeSheet(q) { if (sheet.hidden) return; sheet.hidden = true; stopRec(); sheetIn.innerHTML = ''; tok++; clr(); try { au.pause(); } catch (e) {} if (!q && openWord.back && openWord.back.focus) openWord.back.focus({ preventScroll: true }); openWord.back = null; }
+  function addSheet(key, name, html) { // 疊一張；已經開過的就退回那一張。下面那張只藏起來，影片、分頁、捲動位置都還在
+    for (var i = 0; i < SK.length; i++) if (SK[i].key === key) { while (SK.length > i + 1) popSheet(); sync(); return false; }
+    tok++; clr(); try { au.pause(); } catch (e) {} stopRec(); hush();
+    var f = document.activeElement, n = SK.length, c = document.createElement('div'); if (n) { sheetIn.hidden = true; sheetIn.id = ''; }
+    c.className = 'card' + (n ? ' bk' : ''); c.id = 'sheetIn';
+    c.innerHTML = '<div class="sbar">' + (n ? '<button class="close back" data-act="back">← 返回<span>' + SK[n - 1].name + '</span></button>' : '') + '<button class="close" data-act="close">關閉</button></div>' + html;
+    sheet.appendChild(c); sheetIn = c; sheet.hidden = false; sheet.setAttribute('aria-label', name); SK.push({ key: key, name: name, el: c, f: f }); sync(); return true;
+  }
+  function popSheet() {
+    var L = SK.pop(); if (!L) return; stopRec(); tok++; clr(); try { au.pause(); } catch (e) {} L.el.remove(); var t = SK[SK.length - 1];
+    if (t) { sheetIn = t.el; sheetIn.id = 'sheetIn'; sheetIn.hidden = false; sheet.setAttribute('aria-label', t.name); fitAll(); } else sheet.hidden = true;
+    if (L.f && L.f.isConnected && L.f.focus) L.f.focus({ preventScroll: true });
+  }
+  function closeSheet() { while (SK.length > 1) { var t = SK.splice(SK.length - 2, 1)[0]; t.el.remove(); SK[SK.length - 1].f = t.f; } popSheet(); }
+  function hush() { document.querySelectorAll('.vid').forEach(function (e) { // 開詞卡時先停影片，才聽得到發音：YouTube 暫停在原處，臉書不接受暫停指令，只能重新載入
+    if (!e._pl) return; e._pl = 0; clearTimeout(e._t); e._t = 0; var f = e.querySelector('iframe'); if (!f) return; if (E.vById[e.dataset.v].k === 'fb') f.replaceWith(f.cloneNode()); /* 換新的而不是改 src，才不會多一筆瀏覽紀錄 */ else f.contentWindow.postMessage('{"event":"command","func":"pauseVideo","args":""}', '*'); }); }
+  function openWord(w) {
+    if (!w || !addSheet('w' + w.h + '|' + w.t, '詞卡', wordHtml(w))) return; bindMic(sheetIn); fitAll();
+    var pb = sheetIn.querySelector('.sp .spk'); if (pb) play(pb.dataset.play, pb); /* 點讀：開字卡就發音 */ sheetIn.querySelector('.close').focus({ preventScroll: true }); gain(1, 'c' + (w.id || w.h + w.t));
+  }
   function byId(id) { return E.byId[id] || (D || []).find(function (x) { return x.id == id; }); }
   function pen(k) {
     var i = k.indexOf('|'), h = k.slice(0, i), t = k.slice(i + 1), lo = t.toLowerCase(), eq = function (x) { return x.t.toLowerCase() === lo; };
@@ -326,7 +399,7 @@
     g.strokeStyle = '#111'; g.lineWidth = 4; var on = false; g.beginPath(); for (i = 0; i < f.length; i++) { if (f[i] === null) { on = false; continue; } var X = 8 + i / f.length * (W - 16), Y = Math.max(5, Math.min(H - 5, H / 2 - (f[i] - mid) / sp * (H - 32))); if (on) g.lineTo(X, Y); else g.moveTo(X, Y); on = true; } g.stroke();
     note.textContent = known ? '黃線是應有的高低走向，黑線是你的聲音。看走向像不像，不看位置；這不是評分。' : '黑線是你的聲音高低。點「聽原音」比較走向；這不是評分。'; gain(3, 'r' + day() + box.dataset.w);
   }
-  window.__tj = { ans: function () { return run.q.ans; }, need: need, gain: gain, st: function () { return st; }, fitDay: fitDay, dayList: dayList, pitch: pitch, drawPitch: drawPitch, E: E, teach: function (id) { start({ items: [{ teach: E.byId[id] }] }); }, quest: function (k) { start({ items: [E.fromKey(k)] }); }, word: function (id) { openWord(E.byId[id]); } };
+  window.__tj = { wordHtml: wordHtml, C: C, ans: function () { return run.q.ans; }, need: need, gain: gain, st: function () { return st; }, fitDay: fitDay, dayList: dayList, pitch: pitch, drawPitch: drawPitch, E: E, teach: function (id) { start({ items: [{ teach: E.byId[id] }] }); }, quest: function (k) { start({ items: [E.fromKey(k)] }); }, word: function (id) { openWord(E.byId[id]); } };
 
   /* ---------- 答題引擎 ---------- */
   var run = null;
@@ -375,7 +448,7 @@
   }
   function fitCard(e) { // 縮到 75% 以下字會太小：改成分頁，每頁一屏
     var d = e && e.querySelector('.wd'); if (!d) return; var mx = e.classList.contains('teach') ? 1.7 : innerWidth > 820 ? 1.35 : 1; d.classList.remove('tabbed'); fitZ(e, 0.4, mx); // 學習卡放大到填滿
-    if (+e.style.getPropertyValue('--z') < 0.75) { d.classList.add('tabbed'); fitZ(e, 0.4, mx); }
+    if (+e.style.getPropertyValue('--z') < (innerWidth > 820 && innerHeight > 700 ? 0.75 : 0.88)) { d.classList.add('tabbed'); fitZ(e, 0.4, mx); }
   }
   function fitF(e, max, min) { for (var f = max; f >= min; f -= 0.5) { e.style.fontSize = f + 'px'; if (!over(e)) return; } }
   function fitDay() { // 今日一句：和影片卡一樣高，句子放大到剛好填滿，不留空白
@@ -444,7 +517,7 @@
     var r = run, ask = r.items.filter(function (x) { return !x.teach && !x.card; }).length, d = due().length; run = null; touch(); if (r.zn) { st.z[r.zn] = Math.max(st.z[r.zn] || 1, Math.round(r.ok / Math.max(1, ask) * 100)); r.xp += xp(20, 'z' + r.zn); } save();
     var words = r.items.filter(function (x) { return x.teach; }).map(function (x) { return x.teach; });
     main.innerHTML = '<div class="done"><b class="n">' + r.ok + ' / ' + ask + '</b><p style="font-size:22px">得到 ' + r.xp + ' XP，連續 ' + streak() + ' 天。</p><p class="row" style="justify-content:center">' + r.dl.map(function (d, i) { return '<span class="lv d' + i + '">' + '易中難'[i] + ' ' + d[0] + ' / ' + d[1] + '</span>'; }).join('') + '</p>' + lvCard() + (words.length ? '<div class="list" style="width:100%">' + words.map(function (w) { return item(w); }).join('') + '</div>' : '') +
-      '<div class="row" style="justify-content:center"><button class="btn" data-act="' + r.next + '">' + r.more + '</button>' + (r.miss.length ? '<button class="btn o" data-act="wrong">練錯題 ' + Object.keys(st.wrong).length + ' 題</button>' : '') + '</div></div>';
+      '<div class="row" style="justify-content:center"><button class="btn" data-act="' + r.next + '">' + r.more + '</button>' + (r.miss.length ? '<button class="btn o" data-act="wrong">練錯題 ' + Object.keys(st.wrong).length + ' 題</button>' : '') + '<button class="btn o" data-act="quit">返回</button></div></div>';
     fitAll();
   }
 
@@ -459,12 +532,12 @@
   var lastTh = null;
 
   /* ---------- 觸擊人次：全站累計（Abacus，免註冊），每次開啟算一次；只送計數請求，不送個資 ---------- */
-  var VK = 'taigi-self-visits', visits = 0; try { visits = +localStorage.getItem(VK) || 0; } catch (e) { }
+  var VISK = 'taigi-self-visits', visits = 0; try { visits = +localStorage.getItem(VISK) || 0; } catch (e) { }
   function visitText() { return '觸擊人次 <b>' + (visits ? visits.toLocaleString('zh-TW') : '…') + '</b>'; }
   (function () { // 只有正式網址才累加；本機預覽與測試只讀數字，連不上就保留上次的數字
     var c = window.AbortController && new AbortController(); if (c) setTimeout(function () { c.abort(); }, 6000); if (!window.fetch) return;
     fetch('https://abacus.jasoncameron.dev/' + (location.hostname === 'cyril-mingdao.github.io' ? 'hit' : 'get') + '/cyril-mingdao-taigi-self/visits', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: c ? c.signal : undefined }).then(function (r) { return r.ok ? r.json() : 0; }).then(function (j) {
-      if (!j || !(j.value > 0)) return; visits = j.value; try { localStorage.setItem(VK, visits); } catch (e) { } var b = document.getElementById('visit'); if (b) b.innerHTML = visitText();
+      if (!j || !(j.value > 0)) return; visits = j.value; try { localStorage.setItem(VISK, visits); } catch (e) { } var b = document.getElementById('visit'); if (b) b.innerHTML = visitText();
     }).catch(function () { });
   })();
 
@@ -541,7 +614,7 @@
     var o = st.opt, a = didAll(); if (!KIND[o.kind]) o.kind = 'all';
     main.innerHTML = '<div class="page">' + lvCard(1) + '<div><h2 class="sec">已練習 ' + n(a) + ' / ' + n(E.total) + ' 題' + (st.cyc.all ? '（第 ' + (st.cyc.all + 1) + ' 輪）' : '') + '</h2><div style="margin-top:12px">' + bar(a, E.total) + '</div></div><h2 class="sec">範圍</h2><div class="chips">' + Object.keys(KIND).map(function (k) { return '<button class="chip ' + (o.kind === k ? 'on' : '') + '" data-act="kind" data-k="' + k + '">' + KIND[k][0] + '</button>'; }).join('') + '</div><h2 class="sec">題數</h2><div class="chips">' + [10, 20, 30, 50].map(function (k) { return '<button class="chip ' + (o.n === k ? 'on' : '') + '" data-act="num" data-k="' + k + '">' + k + ' 題</button>'; }).join('') + '</div><div><button class="btn" data-act="quiz">開始測驗</button></div><div class="themes">' + Object.keys(E.pool).map(function (t) { return '<button data-act="drill" data-t="' + t + '"><b>' + C.TYPES[t] + '</b>' + bar(did(t), E.pool[t].length) + '<small>' + n(did(t)) + ' / ' + n(E.pool[t].length) + ' 題</small></button>'; }).join('') + '</div></div>';
   };
-  function drill(ts, k, more, act) { start({ items: take({ n: k, types: ts }), next: act, more: more, drill: 1 }); }
+  function drill(ts, k, more, act) { enter(); start({ items: take({ n: k, types: ts }), next: act, more: more, drill: 1 }); }
   V.review = function () {
     var d = due(), soon = Object.keys(st.w).filter(function (i) { return st.w[i][1] === day(1); }).length;
     if (!d.length) { main.innerHTML = '<div class="page"><h2 class="sec">今天沒有要複習的詞</h2><div class="empty">' + (learned() ? '明天有 ' + soon + ' 個詞會回來。學過的詞答對後，會隔 1、2、4、8 天再出現；答錯當天就再來。' : '先學幾個新詞，之後會照記憶的狀況自動安排複習。') + '</div><div><button class="btn" data-go="learn">學新詞</button></div></div>'; return; }
@@ -550,7 +623,7 @@
   function flash(L, i, open) {
     if (i >= L.length) { var d = due().length; main.className = ''; main.innerHTML = '<div class="done"><b class="n">' + L.length + '</b><p style="font-size:22px">個詞複習完了' + (d ? '，還有 ' + d + ' 個。' : '，今天的份都完成。') + '</p>' + lvCard() + '<button class="btn" data-go="' + (d ? 'review' : 'learn') + '">' + (d ? '繼續複習' : '學新詞') + '</button></div>'; flash.s = null; return; }
     var w = E.byId[L[i]], s = w.s.length ? E.S[w.s[0]] : null; flash.s = { L: L, i: i }; main.className = 'fix';
-    main.innerHTML = '<div class="run"><div class="rtop">' + bar(i, L.length) + '<span>' + (i + 1) + ' / ' + L.length + '</span></div><div class="flash"><div class="card">' + '<span class="hz" style="font-size:clamp(46px,13dvh,130px);font-weight:900;line-height:1.1">' + esc(w.h) + '</span>' + (open ? '<div class="row" style="justify-content:center">' + spk(w.a) + '<span class="tl" style="font-size:30px">' + esc(w.t) + '</span></div><p style="font-size:clamp(18px,2.8dvh,28px);line-height:1.5">' + esc(w.d || '與華語同詞') + '</p>' + (s ? '<div class="ex" style="text-align:left">' + spk(s.a, 'sm') + '<div>' + sent(s.g) + '<p>' + esc(s.z) + '</p></div></div>' : '') : '<p style="font-size:20px;color:#555">先唸出來，再想意思。</p>') + '</div></div><div class="fb" style="justify-content:center">' + (open ? '<button class="btn w" data-act="fno">還不熟</button><button class="btn" data-act="fok">記得</button>' : '<button class="btn" data-act="fopen">看答案</button>') + '</div></div>';
+    main.innerHTML = '<div class="run"><div class="rtop"><button class="xbtn" data-act="quit">結束</button>' + bar(i, L.length) + '<span>' + (i + 1) + ' / ' + L.length + '</span></div><div class="flash"><div class="card">' + '<span class="hz" style="font-size:clamp(46px,13dvh,130px);font-weight:900;line-height:1.1">' + esc(w.h) + '</span>' + (open ? '<div class="row" style="justify-content:center">' + spk(w.a) + '<span class="tl" style="font-size:30px">' + esc(w.t) + '</span></div><p style="font-size:clamp(18px,2.8dvh,28px);line-height:1.5">' + esc(w.d || '與華語同詞') + '</p>' + (s ? '<div class="ex" style="text-align:left">' + spk(s.a, 'sm') + '<div>' + sent(s.g) + '<p>' + esc(s.z) + '</p></div></div>' : '') : '<p style="font-size:20px;color:#555">先唸出來，再想意思。</p>') + '</div></div><div class="fb" style="justify-content:center">' + (open ? '<button class="btn w" data-act="fno">還不熟</button><button class="btn" data-act="fok">記得</button>' : '<button class="btn" data-act="fopen">看答案</button>') + '</div></div>';
     fitAll(); if (open) auto(w.a);
   }
   V.mine = function () {
@@ -565,22 +638,23 @@
   var ACT = {
     vfull: function (b) { var e = b.closest('.vid'), r = e.requestFullscreen || e.webkitRequestFullscreen; if (document.fullscreenElement === e) { document.exitFullscreen(); return; } if (e.classList.contains('big')) { e.classList.remove('big'); fitAll(); return; } var f = function () { e.classList.add('big'); }; if (!r) return f(); var p = r.call(e); if (p && p.catch) p.catch(f); },
     wtab: function (b) { var d = b.closest('.wd'); d.dataset.t = b.dataset.k; d.querySelectorAll('.wtabs .chip').forEach(function (x) { x.classList.toggle('on', x === b); }); fitAll(); },
-    close: function () { closeSheet(); }, quit: function () { go('home'); }, next: function () { if (run) { run.i++; step(); } },
+    close: function () { closeSheet(); sync(); }, back: back, quit: back, next: function () { if (run) { run.i++; step(); } },
     slow: function (b) { st.opt.slow = st.opt.slow ? 0 : 1; save(); document.querySelectorAll('[data-act=slow]').forEach(function (x) { x.textContent = st.opt.slow ? '慢速中' : '慢速'; x.setAttribute('aria-pressed', !!st.opt.slow); }); var p = b.parentElement.querySelector('.spk'); if (p) play(p.dataset.play, p); },
     lesson: function () { go('learn', lastTh); }, znext: function () { var i = +V.zero.n; if (i < E.Z.L.length) go('zero', i + 1); else go('learn'); }, zall: function () { seq([].slice.call(main.querySelectorAll('.zg [data-play]'))); },
+    sdp: function (b) { var r = b.closest('.sdr'); r.dataset.pin = 1; sdShow(r, +b.dataset.k); }, /* 自己點過就停在那一個字 */
     spell: function (b) { var w = b.closest('.wd'), L = [].slice.call(w.querySelectorAll('.pz [data-play]')), one = w.querySelectorAll('.sy').length === 1; seq(L.filter(function (x) { return !x.classList.contains('tn') && x.dataset.play.indexOf('tl:') < 0 && !(one && x.classList.contains('sb')); }).concat(w.querySelector('.sp .spk'))); }, /* 聲母→韻母→音節，最後整詞 */
-    more: function (b) { var y = main.scrollTop; V[view](sub, +b.dataset.k); main.scrollTop = y; },
+    more: function (b) { var y = main.scrollTop; top1().k = +b.dataset.k; V[view](sub, +b.dataset.k); main.scrollTop = y; },
     drill: function (b) { var t = b.dataset.t; main.scrollTop = 0; ACT.drill.t = t; drill([t], 10, '再練 10 題', 'again'); }, again: function () { drill([ACT.drill.t], 10, '再練 10 題', 'again'); },
     kind: function (b) { st.opt.kind = b.dataset.k; save(); V.quiz(); }, num: function (b) { st.opt.n = +b.dataset.k; save(); V.quiz(); },
     quiz: function () { drill(KIND[st.opt.kind][1], st.opt.n, '再測一次', 'quiz'); },
-    wrong: function () { var Q = E.shuffle(Object.keys(st.wrong)).map(function (k) { var q = E.fromKey(k); if (!q) delete st.wrong[k]; return q; }).filter(Boolean).slice(0, 20); if (!Q.length) { go('mine'); return; } start({ items: Q, next: 'wrong', more: '繼續練錯題' }); },
+    wrong: function () { var Q = E.shuffle(Object.keys(st.wrong)).map(function (k) { var q = E.fromKey(k); if (!q) delete st.wrong[k]; return q; }).filter(Boolean).slice(0, 20); if (!Q.length) { go('mine'); return; } enter(); start({ items: Q, next: 'wrong', more: '繼續練錯題' }); },
     fopen: function () { flash(flash.s.L, flash.s.i, true); }, fok: function () { fl(true); }, fno: function () { fl(false); },
     exp: function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(st)], { type: 'application/json' })); a.download = '從零開始學台語_進度_' + day() + '.json'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000); }, imp: function () { $('impf').click(); }
   };
   function fl(ok) { var s = flash.s, id = s.L[s.i]; grade(id, ok); gain(ok ? 5 : 2, 'f' + day() + id + (ok ? 'k' : 'h')); if (!ok) { if (s.L.slice(s.i + 1).indexOf(id) < 0 && s.L.length < 40) s.L.push(id); } save(); flash(s.L, s.i + 1, false); }
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-vid],[data-vin],[data-play],[data-fav],[data-act],[data-word],[data-pen],[data-opt],[data-tile],[data-un],[data-go]');
-    if (!b) { if (e.target === sheet) closeSheet(); return; } var d = b.dataset;
+    if (!b) { if (e.target === sheet) { closeSheet(); sync(); } return; } var d = b.dataset;
     if (d.vid) openVideo(E.vById[d.vid]);
     else if (d.vin) openVideo(E.vById[d.vin]);
     else if (d.play) { if (b.classList.contains('sb')) sylSeq(b); else play(d.play, b); if (!b.closest('.ask')) gain(1, 'p' + (b.classList.contains('sb') ? 's' : '') + d.play); }
@@ -591,7 +665,7 @@
     else if (d.opt) { if (run && !run.done) settle(+d.opt === run.q.ans, +d.opt); }
     else if (d.tile) { if (!run || run.done || b.classList.contains('used')) return; run.pick.push(+d.tile); drawLine(); if (run.pick.length === run.q.tiles.length) settle(run.pick.map(function (i) { return run.q.tiles[i][0]; }).join('') === run.q.answer); }
     else if (d.un) { if (run && !run.done) { run.pick.splice(+d.un, 1); drawLine(); } }
-    else if (d.go) go(d.go, d.sub);
+    else if (d.go) go(d.go, d.sub, !!b.closest('#tabs'));
   });
   document.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -603,12 +677,14 @@
   document.addEventListener('change', function (e) { if (e.target.id !== 'impf' || !e.target.files[0]) return; e.target.files[0].text().then(function (t) { var o = JSON.parse(t); if (!o || typeof o.xp !== 'number' || typeof o.w !== 'object') throw 0; st = merge(o); save(); go('mine'); toast('進度已匯入'); }).catch(function () { toast('這不是從零開始學台語的進度檔'); }); });
   document.addEventListener('keydown', function (e) {
     var bg = document.querySelector('.vid.big'); if (e.key === 'Escape' && bg) { bg.classList.remove('big'); fitAll(); return; }
-    if (e.key === 'Escape' && !sheet.hidden) { closeSheet(); return; }
+    if (e.key === 'Escape' && !sheet.hidden) { back(); return; }
     if (e.target.classList && e.target.classList.contains('gw') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
     if (!run || !sheet.hidden || e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^[1-5]$/.test(e.key)) { var o = main.querySelector('[data-opt="' + (e.key - 1) + '"]'); if (o && !run.done) o.click(); }
     else if (e.key === ' ' || e.key === 'r') { var s = main.querySelector('.stage [data-play],.wh [data-play]'); if (s) { e.preventDefault(); play(s.dataset.play, s); } }
   });
   var h = location.hash.slice(1).split('/');
-  if (h[0] && V[h[0]]) { history.replaceState(null, '', location.pathname + location.search); history.pushState({ in: 1 }, '', '#' + h.join('/')); show(h[0], h[1]); } else show('home');
+  hist = history.state && history.state.d || 0; if (h[0] === 'home' || !V[h[0]]) h = [];
+  if (h[0]) { if (h[1] != null && (h[0] === 'words' || h[0] === 'zero')) PS.push({ v: h[0], s: null }); PS.push({ v: h[0], s: h[1] == null ? null : h[1] }); show(h[0], h[1]); } else show('home');
+  sync();
 })();
