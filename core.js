@@ -1,4 +1,4 @@
-/*! 台語自學 core.js — 臺羅拆音、變調、出題核心 — © 2026 詹宗龍（臺中明道中學）保留一切權利。 */
+/*! 從零開始學台語 core.js — 臺羅拆音、變調、出題核心 — © 2026 詹宗龍（臺中明道中學）保留一切權利。 */
 (function (root) {
   'use strict';
   var MARK = { '\u0301': 2, '\u0300': 3, '\u0302': 5, '\u030c': 6, '\u0304': 7, '\u030d': 8, '\u030b': 9 };
@@ -100,7 +100,7 @@
 
   var TYPES = {
     hear: '聽音選詞', mean: '看詞選意思', pick: '看意思選詞', read: '選臺羅', type: '拼臺羅', cloze: '例句填空',
-    order: '聽句重組', listen: '聽句選意思', tone: '聽聲調', ini: '聽聲母', fin: '聽韻母', sandhi: '變調', prov: '俗諺', vread: '新聞讀音', vmean: '新聞詞義', vnew: '新詞讀音', vcloze: '聽音補標題', vhear: '聽標題找詞', vfind: '看解說找詞', vchar: '看讀音選字', vmulti: '一字多音', vtone: '字的聲調'
+    order: '聽句重組', listen: '聽句選意思', zsnd: '聽拼音', zfill: '補拼音', tone: '聽聲調', ini: '聽聲母', fin: '聽韻母', sandhi: '變調', prov: '俗諺', vread: '新聞讀音', vmean: '新聞詞義', vnew: '新詞讀音', vcloze: '聽音補標題', vhear: '聽標題找詞', vfind: '看解說找詞', vchar: '看讀音選字', vmulti: '一字多音', vtone: '字的聲調'
   };
   var IG = [['p', 'ph', 'b', 'm'], ['t', 'th', 'l', 'n'], ['k', 'kh', 'g', 'ng'], ['ts', 'tsh', 's', 'j']];
   var FG = [['an', 'ang', 'am', 'ann'], ['in', 'ing', 'im', 'inn'], ['at', 'ak', 'ap', 'ah'], ['it', 'ik', 'ip', 'ih'], ['ian', 'iang', 'iam', 'iann'],
@@ -124,7 +124,7 @@
     function isSyn(a, b) { return a === b || (syn[a] || []).indexOf(b) >= 0 || (syn[b] || []).indexOf(a) >= 0; }
     function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
     function plain(w) { return w.d && overlap(w.h, w.d) < 0.5 && !/^(數字|數目|數詞|顏色名|姓氏|姓|地名|人名|單位|量詞|計算.*單位)。?$/.test(w.d) && !/(站名|地名|行政區|縣市|語尾助詞|後綴|前綴|語氣助詞)/.test(w.d); } // 字面就看得出意思的詞，不考意思
-    function cloz(w) { for (var i = 0; i < w.s.length; i++) { var s = S[w.s[i]]; var n = s.g.filter(function (g) { return g[0] === w.h; }).length; if (n === 1 && s.tiles.length >= 3 && s.han.split(w.h).length === 2) return s; } return null; }
+    function cloz(w) { for (var i = 0; i < w.s.length; i++) { var s = S[w.s[i]]; var n = s.g.filter(function (g) { return g[0] === w.h; }).length; if (n === 1 && s.z.length <= 44 && s.tiles.length >= 3 && s.han.split(w.h).length === 2) return s; } return null; }
     var sand = (T.sandhi || []).map(function (h) { return (byHan[h] || []).filter(function (w) { return w.n > 1 && !w.light; })[0]; }).filter(Boolean);
     var fgOf = {}; FG.forEach(function (g) { g.forEach(function (f) { if (!fgOf[f]) fgOf[f] = g; }); });
     var igOf = {}; IG.forEach(function (g) { g.forEach(function (f) { igOf[f] = g; }); });
@@ -138,6 +138,19 @@
       tone: U.filter(function (u) { return u.sib > 1; }), ini: U.filter(function (u) { return igOf[u.ini]; }),
       fin: U.filter(function (u) { return fgOf[u.fin]; }), sandhi: sand, prov: P.filter(function (p) { return p.d.length <= 52; })
     };
+    /* 從零課程：詹老師自錄的聲母韻母，與講義 96 個例詞 */
+    var Zd = T.Z, zc = []; pool.zsnd = []; pool.zfill = [];
+    if (Zd) {
+      Zd.L.forEach(function (l) { l.s.forEach(function (c) { c.forEach(function (x) {
+        var k = x[1] === 'i' ? 'initial' : 'final', o = { id: k + '/' + x[0], s: x[0], k: k, h: x[2], t: x[3], z: x[4], img: x[5], a: x[6] || 'tl:' + x[3], hint: (x[1] === 'i' ? Zd.I : Zd.F)[x[0]] };
+        zc.push(o); if (!pool.zsnd.some(function (y) { return y.id === o.id; })) pool.zsnd.push(o);
+        var sy = o.t.split(/([\s-]+)/), at = -1; sy.forEach(function (y, i) { var p = i % 2 ? null : parse(y); if (at < 0 && p && (k === 'initial' ? p.ini : p.finBare) === o.s) at = i; });
+        if (at < 0 || x[6]) return; var p = parse(sy[at]), b = sy.slice(); b[at] = k === 'initial' ? '＿' + p.fin : p.ini + '＿'; pool.zfill.push({ id: x[5], s: o.s, k: k, h: o.h, t: o.t, z: o.z, a: o.a, hint: o.hint, bl: b.join(''), img: o.img });
+      }); }); });
+    }
+    /* 補拼音的錯誤選項：只差腔口的不放，避免兩個都對 */
+    var TWIN = ['ueh uih eh', 'ue e ui', 'inn enn', 'i u ui', 'uinn uainn inn ng', 'j l', 'un in', 'iunn ionn', 'iong iang', 'oh ooh', 'ing in'].map(function (x) { return x.split(' '); });
+    function twin(a, b) { return TWIN.some(function (g) { return g.indexOf(a) >= 0 && g.indexOf(b) >= 0; }); }
     /* 影片：作答後才嵌入；題目用標題裡的詞，讀音以辭典唯一讀音或標題自附的臺羅為準 */
     var V = [], vById = {}, vOf = {}, vHT = {};
     pool.vread = []; pool.vmean = []; pool.vnew = []; pool.vcloze = []; pool.vhear = []; pool.vfind = []; pool.vchar = []; pool.vmulti = []; pool.vtone = [];
@@ -237,6 +250,12 @@
         case 'ini': case 'fin':
           q.u = x; q.audio = x.a; var k = type === 'ini' ? x.ini : x.fin, g = (type === 'ini' ? igOf : fgOf)[k];
           q.ask = type === 'ini' ? '聽到哪一個聲母？' : '聽到哪一個韻母？'; q.opts = g.map(function (z) { return { t: z }; }); q.ans = g.indexOf(k); return q;
+        case 'zsnd': case 'zfill':
+          q.z = x; q.audio = type === 'zsnd' ? 'my:' + x.id : x.a; q.ask = type === 'zsnd' ? '老師唸的是哪一個' + (x.k === 'initial' ? '聲母？' : '韻母？') : '聽發音，補上缺的' + (x.k === 'initial' ? '聲母' : '韻母');
+          if (type === 'zfill') q.head = { h: x.h, t: x.bl };
+          var cls = function (s) { return /nn$/.test(s) ? 1 : /[ptkh]$/.test(s) ? 2 : /[mn]$|ng$/.test(s) ? 3 : 0; }, same0 = function (y) { return (x.k === 'initial' ? (igOf[y.s] || []).indexOf(x.s) >= 0 || x.s === 'h' && /^(k|kh|g)$/.test(y.s) : cls(y.s) === cls(x.s)) ? 0 : 3; };
+          o = uniq(best(pool.zsnd.filter(function (y) { return y.k === x.k; }), function (y) { return same0(y) + lev(x.s, y.s); }, 4, function (y) { return y.s === x.s || type === 'zfill' && twin(x.s, y.s); }), function (y) { return y.s; }, [x.s], 3);
+          return finish(q, { t: x.s }, o.map(function (y) { return { t: y.s }; }));
         case 'sandhi':
           var sd = sandhi(x.t, x.h, 'ok'), p = sd.list[0], h0 = Array.from(x.h)[0]; q.w = x; q.sd = sd; q.head = hj(x); q.audio = x.a; q.audio0 = single[h0 + '|' + p.s];
           q.ask = '「' + h0 + '」本調第 ' + p.tone + ' 調，在這個詞裡唸第幾調？'; q.zh = '';
@@ -275,10 +294,11 @@
     ['vread', 'vmean', 'vnew', 'vcloze', 'vhear', 'vfind', 'vchar', 'vmulti', 'vtone'].forEach(function (k) { idx[k] = {}; pool[k].forEach(function (x) { idx[k][x.id] = x; }); if (!pool[k].length) delete pool[k]; });
     var total = 0; Object.keys(pool).forEach(function (k) { total += pool[k].length; });
     /* ---------- 難易度：同題型內依內容排名（75%）＋題型本身難度（25%），所以每種題型都有易、中、難 ---------- */
-    var BASE = { hear: 0, mean: 0, pick: 0, vhear: 0, vcloze: 0, vmean: 0, ini: .3, vchar: .4, listen: .4, tone: .4, vtone: .5, fin: .5, cloze: .5, read: .5, vread: .5, vfind: .5, order: .6, sandhi: .8, vnew: .9, vmulti: 1, type: 1, prov: 1 };
+    var BASE = { zsnd: 0, zfill: .1, hear: 0, mean: 0, pick: 0, vhear: 0, vcloze: 0, vmean: 0, ini: .3, vchar: .4, listen: .4, tone: .4, vtone: .5, fin: .5, cloze: .5, read: .5, vread: .5, vfind: .5, order: .6, sandhi: .8, vnew: .9, vmulti: 1, type: 1, prov: 1 };
     var rank = {}, D = {}, BK = {}, qOf = {}; W.forEach(function (w, i) { rank[w.id] = i / W.length; });
     function hash(s) { var h = 7; s = String(s); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h % 997 / 997; }
     function cost(t, x) {
+      if (t === 'zsnd' || t === 'zfill') return (x.k === 'initial' ? /^(b|g|j|ng)$/.test(x.s) ? 1 : 0 : 1) + (/nn$|[ptkh]$/.test(x.s) && x.k === 'final' ? 1 : 0);
       if (t === 'order' || t === 'listen') return x.tiles.length + x.z.length / 12;
       if (t === 'prov') return x.d.length; if (t === 'tone' || t === 'vtone') return { 1: 0, 2: 0, 5: 1, 4: 1, 8: 1, 3: 2, 7: 2 }[x.tone || parse(x.t).tone];
       if (t === 'ini') return /^(b|g|j|ng)$/.test(x.ini) ? 2 : /h$/.test(x.ini) ? 1 : 0; if (t === 'fin') return /nn$|[ptkh]$/.test(x.fin) ? 2 : /m$|ng$/.test(x.fin) ? 1 : 0;
@@ -316,7 +336,7 @@
       var c = w ? qOf[w.id].filter(f) : []; var sm = c.filter(function (q) { return D[q[0]][q[1]] === D[t][id]; }); if (sm.length) c = sm; if (!c.length) c = BK[t][D[t][id]].map(function (z) { return [t, z]; }).filter(f);
       return c.length ? c[Math.floor(rnd() * c.length)].join(':') : null;
     }
-    return { diff: diff, BK: BK, pickKeys: pickKeys, another: another, W: W, S: S, P: P, U: U, byId: byId, byHan: byHan, single: single, pool: pool, idx: idx, total: total, make: make, fromKey: fromKey, shuffle: shuffle, themes: T.themes, isSyn: isSyn, V: V, vById: vById, vOf: vOf, vHT: vHT, SER: TV ? TV.S : {} };
+    return { Z: Zd, zc: zc, diff: diff, BK: BK, pickKeys: pickKeys, another: another, W: W, S: S, P: P, U: U, byId: byId, byHan: byHan, single: single, pool: pool, idx: idx, total: total, make: make, fromKey: fromKey, shuffle: shuffle, themes: T.themes, isSyn: isSyn, V: V, vById: vById, vOf: vOf, vHT: vHT, SER: TV ? TV.S : {} };
   }
   var api = { parse: parse, sylls: sylls, sandhi: sandhi, strip: strip, num2mark: num2mark, norm: norm, accent: accent, setTone: setTone, overlap: overlap, lev: lev, TONE: TONE, TYPES: TYPES, IG: IG, FG: FG, Engine: Engine };
   if (typeof module !== 'undefined') module.exports = api; else root.TJCore = api;
