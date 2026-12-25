@@ -92,7 +92,9 @@
     var tl = o && o.noTl ? '' : '<span class="tl">' + esc(g[1]) + '</span>';
     return o && o.dead ? '<span class="gw">' + esc(g[0]) + tl + '</span>' : '<span class="gw" role="button" tabindex="0" data-pen="' + esc(g[0] + '|' + g[1]) + '">' + esc(g[0]) + tl + '</span>';
   }
-  function sent(g, o) { return '<div class="sent">' + g.map(function (x) { return gw(x, o); }).join('') + '</div>'; }
+  function sent(g, o) { // 標點跟前一個詞綁在一起（「 跟後一個），不會自己掉到下一行
+    var L = []; g.forEach(function (x, i) { var h = gw(x, o); if (L.length && ((!x[1] && x[0] !== '「') || (g[i - 1][0] === '「' && !g[i - 1][1]))) L[L.length - 1].push(h); else L.push([h]); });
+    return '<div class="sent">' + L.map(function (a) { return a.length > 1 ? '<span class="gk">' + a.join('') + '</span>' : a[0]; }).join('') + '</div>'; }
   function bar(v, m) { return '<div class="bar"><i style="width:' + (m ? Math.min(100, v / m * 100) : 0) + '%"></i></div>'; }
   function n(x) { return Number(x).toLocaleString('en-US'); }
   function favBtn(k) { return '<button class="star ' + (st.fav[k] ? 'on' : '') + '" data-fav="' + k + '" aria-label="收藏" aria-pressed="' + !!st.fav[k] + '">' + I.star + '</button>'; }
@@ -312,26 +314,28 @@
   }
   function auto(a) { var b = main.querySelector('[data-play="' + String(a).replace(/"/g, '') + '"]'); setTimeout(function () { if (b && b.isConnected) play(a, b); }, 180); }
   function optHtml(o, i, q) {
-    var x; if (o.tone) x = '<span class="tx"><span class="hz fit" data-max="46">第 ' + o.tone + ' 調 ' + C.TONE[o.tone][0] + '</span></span>' + contour(o.tone);
-    else if (o.z) x = o.z.length <= 9 ? '<span class="tx"><span class="hz fit" data-max="34">' + esc(o.z) + '</span></span>' : '<span class="tx fitb" data-max="34"><span class="zz">' + esc(o.z) + '</span></span>';
-    else x = '<span class="tx">' + (o.h ? '<span class="hz fit" data-max="76">' + esc(o.h) + '</span>' + (!o.t || q.type === 'hear' ? '' : '<span class="tl fit" data-max="32">' + esc(o.t) + '</span>') : '<span class="tl fit" data-max="50">' + esc(o.t) + '</span>') + '</span>';
-    return '<button class="opt" data-opt="' + i + '"><span class="no">' + (i + 1) + '</span>' + x + '</button>';
+    var x, k = 'one'; // one＝不折行；zz＝可折行的解說
+    if (o.tone) { x = '<span class="hz">第 ' + o.tone + ' 調 ' + C.TONE[o.tone][0] + '</span>' + contour(o.tone); k = 'one tn'; }
+    else if (o.z) { x = '<span class="zz">' + esc(o.z) + '</span>'; if (o.z.length > 9) k = 'mul'; }
+    else if (o.h) x = '<span class="hz">' + esc(o.h) + '</span>' + (!o.t || q.type === 'hear' ? '' : '<span class="tl">' + esc(o.t) + '</span>');
+    else x = '<span class="tl so">' + esc(o.t).split('、').map(function (t, n, a) { return '<span class="nw">' + t + (n < a.length - 1 ? '、' : '') + '</span>'; }).join('') + '</span>';
+    return '<button class="opt" data-opt="' + i + '"><span class="no">' + (i + 1) + '</span><span class="tx ' + k + '"><span class="in">' + x + '</span></span></button>';
   }
   function quest(q) {
     mark(q.key); save(); run.q = q; run.done = false; run.pick = []; var s = '', long = q.opts && q.opts.some(function (o) { return o.z && o.z.length > (innerWidth < 900 ? 5 : 14); });
     if (q.audio && ['sandhi'].indexOf(q.type) < 0) s += '<div class="row" style="justify-content:center">' + spk(q.audio, 'big') + '<button class="btn o" data-act="slow">' + (st.opt.slow ? '慢速中' : '慢速') + '</button></div>';
-    if (q.at != null) s += '<div class="fitb head1 keep" data-max="64" style="width:100%;flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center"><span>' + q.v.g.map(function (g, i) { return i === q.at && !q.plain ? (q.bl ? '<mark>　　</mark>' : '<mark>' + esc(g[0]) + '</mark>') : esc(g[0]); }).join('') + '</span></div>';
-    if (q.tlq) s += '<div class="tl fit" data-max="90">' + esc(q.tlq) + '</div>';
-    if (q.head) s += '<div class="hz fit" data-max="' + (q.head.t ? 96 : 110) + '">' + esc(q.head.h) + '</div>' + (q.head.t ? '<div class="tl fit" data-max="42">' + esc(q.head.t) + '</div>' : '');
+    if (q.at != null) s += '<div class="fitb head1 keep" data-max="96" style="width:100%;flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center"><span>' + q.v.g.map(function (g, i) { return i === q.at && !q.plain ? (q.bl ? '<mark>　　</mark>' : '<mark>' + esc(g[0]) + '</mark>') : esc(g[0]); }).join('') + '</span></div>';
+    if (q.tlq) s += '<div class="tl fit" data-max="190">' + esc(q.tlq) + '</div>';
+    if (q.head) s += '<div class="hz fit" data-max="' + (q.head.t ? 190 : 220) + '">' + esc(q.head.h) + '</div>' + (q.head.t ? '<div class="tl fit" data-max="80">' + esc(q.head.t) + '</div>' : '');
     if (q.type === 'sandhi') s += '<div class="pair">' + (q.audio0 ? '<button data-play="' + q.audio0 + '">單獨唸</button>' : '') + '<button data-play="' + q.audio + '">在詞裡唸</button></div>';
-    if (q.type === 'cloze') s += '<div class="fitb" data-max="50" style="width:100%;flex:1 1 0;min-height:0;display:flex;flex-direction:column;justify-content:center">' + sent(q.s.g, { blank: q.blank, dead: 1 }) + '</div>';
+    if (q.type === 'cloze') s += '<div class="fitb" data-max="84" style="width:100%;flex:1 1 0;min-height:0;display:flex;flex-direction:column;justify-content:center">' + sent(q.s.g, { blank: q.blank, dead: 1 }) + '</div>';
     if (q.type === 'order') s += '<div class="line" id="line" aria-label="已排好的詞"></div>';
-    if (q.zh && q.type !== 'read' && q.type !== 'type') s += q.type === 'pick' ? '<div class="fitb zz" data-max="44" style="width:100%;flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center"><span style="text-wrap:balance">' + esc(q.zh) + '</span></div>' : '<div class="zz" style="font-size:clamp(16px,2.7dvh,26px)">' + esc(q.zh) + '</div>';
+    if (q.zh && q.type !== 'read' && q.type !== 'type') s += q.type === 'pick' ? '<div class="fitb zz" data-max="64" style="width:100%;flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center"><span style="text-wrap:balance">' + esc(q.zh) + '</span></div>' : '<div class="zz" style="font-size:clamp(16px,2.7dvh,26px)">' + esc(q.zh) + '</div>';
     var A;
     if (q.input) A = '<form class="typ" id="typ"><input id="ti" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="輸入臺羅" placeholder="例：tsiah8-png7"><p>聲調打數字就好，' + '<span class="nw">例如 lang5 會變成 lâng。</span>' + '<span class="nw">連字號可以省略。</span></p><button class="btn">送出</button></form>';
     else if (q.tiles) A = '<div class="tiles" id="tiles">' + q.tiles.map(function (g, i) { return '<button class="tile" data-tile="' + i + '">' + esc(g[0]) + '<span class="tl">' + esc(g[1]) + '</span></button>'; }).join('') + '</div>';
     else A = '<div class="opts ' + (long || q.opts[0].tone || (q.type === 'vmulti' && q.opts.some(function (o) { return o.t.length > (innerWidth < 900 ? 12 : 24); })) || (innerWidth < 480 && q.opts.some(function (o) { return o.t && q.type !== 'hear' && o.t.length > 10; })) ? '' : 'two') + '">' + q.opts.map(function (o, i) { return optHtml(o, i, q); }).join('') + '</div>';
-    main.innerHTML = '<div class="run">' + rtop() + '<div class="qbox' + (long ? ' long' : '') + '"><div class="card ask"><h2>' + esc(q.ask) + '</h2><div class="stage">' + s + '</div></div>' + A + '</div><div class="fb" id="fb"><span class="say2" style="color:#666">' + (q.tiles ? '點詞往上排，點上面的詞可以收回。' : q.input ? '' : '<span class="nw">' + C.TYPES[q.type] + '</span>') + '</span></div></div>';
+    main.innerHTML = '<div class="run">' + rtop() + '<div class="qbox' + (long ? ' long' + (q.opts.every(function (o) { return o.z.length <= 16; }) ? ' mid' : '') : '') + '"><div class="card ask"><h2>' + esc(q.ask) + '</h2><div class="stage">' + s + '</div></div>' + A + '</div><div class="fb" id="fb"><span class="say2" style="color:#666">' + (q.tiles ? '點詞往上排，點上面的詞可以收回。' : q.input ? '' : '<span class="nw">' + C.TYPES[q.type] + '</span>') + '</span></div></div>';
     fitAll(); if (q.audio && q.type !== 'sandhi') auto(q.audio); if (q.input && window.matchMedia('(hover:hover)').matches) $('ti').focus();
   }
   /* 字級：單行量一次等比換算；多行二分搜尋。字不出框 */
@@ -347,14 +351,28 @@
   function fitF(e, max, min) { for (var f = max; f >= min; f -= 0.5) { e.style.fontSize = f + 'px'; if (!over(e)) return; } }
   function fitAll() {
     var sg = main.querySelector('.stage'), sy = main.querySelector('.fb .say2'); if (sy) { sy.style.fontSize = ''; if (over(sy)) fitF(sy, parseFloat(getComputedStyle(sy).fontSize), 11); }
-    fitZ(main.querySelector('.tiles')); fitCard(main.querySelector('.teach')); fitZ(main.querySelector('.flash>.card')); fitZ(main.querySelector('.done'));
+    fitZ(main.querySelector('.tiles'), 0.4, 2); fitCard(main.querySelector('.teach')); fitZ(main.querySelector('.flash>.card')); fitZ(main.querySelector('.done'));
     if (sg) { sg.style.setProperty('--z', 1); sg.classList.remove('tight', 'tight2'); fit1(); ['tight', 'tight2'].forEach(function (c) { if (sg.scrollHeight > sg.clientHeight + 1) { sg.classList.add(c); fit1(); } }); fitZ(sg); }
     if (!sheet.hidden) { var sh = sheetIn.querySelector('.vsh') ? null : sheetIn; if (sh) fitCard(sh); else reV(); }
   }
+  /* 選項：以整個框置中，四個用同一個字級放到最大；從大小看不出答案 */
+  function fitOpts() {
+    var box = main.querySelector('.opts'); if (!box) return; box.classList.remove('wrap');
+    var L = [].slice.call(box.querySelectorAll('.opt')).filter(function (e) { return e.offsetParent; }).map(function (e) { var t = e.querySelector('.tx'); return { t: t, n: t.firstChild, mul: t.classList.contains('mul') }; }); if (!L.length) return;
+    var free = getComputedStyle(L[0].t).overflowY === 'visible', mul = L.some(function (x) { return x.mul; }); // free＝手機作答後，列高由字決定
+    function ok(f) {
+      box.style.fontSize = f + 'px';
+      return L.every(function (x) { var r = x.n.getBoundingClientRect(); return r.width <= x.t.clientWidth * (x.mul ? 1 : 0.97) + 0.5 && x.n.scrollWidth <= x.n.clientWidth + 1 && (free || (r.height <= x.t.clientHeight * 0.92 && x.t.scrollHeight <= x.t.clientHeight + 1)); });
+    }
+    function find(hi) { var lo = 9, i, m; if (ok(hi)) return hi; for (i = 0; i < 9; i++) { m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; } return Math.floor(lo * 2) / 2; }
+    var hi = free ? (mul ? 14 : 21) : mul ? 60 : 200, f = find(hi);
+    if (f < 15 && !mul) { box.classList.add('wrap'); f = find(hi); }
+    ok(f);
+  }
   function fit1() {
-    main.querySelectorAll('.fit').forEach(function (e) { var m = +e.dataset.max, p = e.parentElement, cs = getComputedStyle(p), w = p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); e.style.whiteSpace = 'nowrap'; e.style.display = 'inline-block'; e.style.fontSize = '100px'; var g = document.createRange(); g.selectNodeContents(e); var r = g.getBoundingClientRect(), k = Math.min(m, w * 0.95 / r.width * 100), kids = p.querySelectorAll('.fit').length, free = p.classList.contains('tx') && cs.overflowY === 'visible', box = free ? 999 : p.classList.contains('stage') ? p.clientHeight * 0.5 : p.clientHeight; if (free) k = Math.min(k, 21); e.style.fontSize = Math.max(9.5, Math.min(k, box / kids / 1.35 * (e.classList.contains('hz') && kids > 1 ? 1.2 : kids > 1 ? 0.7 : 1))) + 'px'; });
+    fitOpts();
+    main.querySelectorAll('.fit').forEach(function (e) { var m = +e.dataset.max, p = e.parentElement, cs = getComputedStyle(p), w = p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); e.style.whiteSpace = 'nowrap'; e.style.display = 'inline-block'; e.style.fontSize = '100px'; var g = document.createRange(); g.selectNodeContents(e); var r = g.getBoundingClientRect(), k = Math.min(m, w * 0.95 / r.width * 100), kids = p.querySelectorAll('.fit').length, row = cs.flexDirection === 'row', gap = parseFloat(cs.rowGap) || 0, oth = 0, box; [].forEach.call(p.children, function (c) { if (!c.classList.contains('fit')) oth += c.classList.contains('fitb') ? p.clientHeight * 0.5 : c.offsetHeight + gap; }); box = row ? p.clientHeight * kids : Math.max(24, (p.clientHeight - oth - gap * (kids - 1)) * 0.94); e.style.fontSize = Math.max(9.5, Math.min(k, box / kids / 1.35 * (e.classList.contains('hz') && kids > 1 ? 1.2 : kids > 1 ? 0.7 : 1))) + 'px'; });
     main.querySelectorAll('.fitb').forEach(function (e) { var lo = 10, hi = +e.dataset.max, i; for (i = 0; i < 7; i++) { var m = (lo + hi) / 2; e.style.fontSize = m + 'px'; if (e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1) lo = m; else hi = m; } e.style.fontSize = Math.floor(lo * 2) / 2 + 'px'; });
-    var o = main.querySelectorAll('.opts .fitb'), mn = 99; o.forEach(function (e) { mn = Math.min(mn, parseFloat(e.style.fontSize)); }); o.forEach(function (e) { e.style.fontSize = mn + 'px'; }); // 四個選項同一字級，不從大小洩漏答案
   }
   var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(fitAll, 80); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
@@ -423,7 +441,7 @@
   function state(w) { var r = st.w[w.id]; return r ? '<span class="bx">' + (r[0] >= 4 ? '已熟' : '學習中') + '</span>' : ''; }
   function more(L, k, f) { return L.slice(0, k).map(f).join('') + (L.length > k ? '<button class="btn o" data-act="more" data-k="' + (k + 60) + '">再顯示 60 筆</button>' : ''); }
   V.words = function (s, k) {
-    if (s == null || s === '') { main.innerHTML = '<div class="page"><h2 class="sec">' + n(E.W.length) + ' 個常用詞，挑一個主題</h2><div class="themes">' + E.themes.map(function (t, i) { var L = E.W.filter(function (w) { return w.th === i; }), d = L.filter(function (w) { return st.w[w.id]; }).length; return '<button data-go="words" data-sub="' + i + '">' + t + bar(d, L.length) + '<small>學過 ' + d + ' / ' + L.length + ' 詞</small></button>'; }).join('') + '</div></div>'; return; }
+    if (s == null || s === '') { main.innerHTML = '<div class="page"><h2 class="sec">' + n(E.W.length) + ' 個常用詞，挑一個主題</h2><div class="themes">' + E.themes.map(function (t, i) { var L = E.W.filter(function (w) { return w.th === i; }), d = L.filter(function (w) { return st.w[w.id]; }).length; return '<button data-go="words" data-sub="' + i + '"><b>' + t + '</b>' + bar(d, L.length) + '<small>學過 ' + d + ' / ' + L.length + ' 詞</small></button>'; }).join('') + '</div></div>'; return; }
     var L = E.W.filter(function (w) { return w.th === +s; });
     main.innerHTML = '<div class="page"><div class="chips"><button class="chip" data-go="words">所有主題</button><h2 class="sec">' + E.themes[+s] + '</h2><button class="btn" style="margin-left:auto" data-go="learn" data-sub="' + s + '">學這一類</button></div><div class="list">' + more(L, k || 60, function (w) { return item(w, state(w)); }) + '</div></div>';
   };
@@ -437,7 +455,7 @@
   var KIND = { all: ['全部', Object.keys(E.pool)], hear: ['聽力', ['hear', 'listen', 'order']], read: ['讀音拼寫', ['read', 'type']], mean: ['詞義', ['mean', 'pick', 'cloze']], snd: ['聲調發音', ['tone', 'ini', 'fin', 'sandhi']], prov: ['俗諺', ['prov']], vid: ['影片', VT] };
   V.quiz = function () {
     var o = st.opt, a = didAll(); if (!KIND[o.kind]) o.kind = 'all';
-    main.innerHTML = '<div class="page"><div><h2 class="sec">已練習 ' + n(a) + ' / ' + n(E.total) + ' 題' + (st.cyc.all ? '（第 ' + (st.cyc.all + 1) + ' 輪）' : '') + '</h2><div style="margin-top:12px">' + bar(a, E.total) + '</div></div><h2 class="sec">範圍</h2><div class="chips">' + Object.keys(KIND).map(function (k) { return '<button class="chip ' + (o.kind === k ? 'on' : '') + '" data-act="kind" data-k="' + k + '">' + KIND[k][0] + '</button>'; }).join('') + '</div><h2 class="sec">題數</h2><div class="chips">' + [10, 20, 30, 50].map(function (k) { return '<button class="chip ' + (o.n === k ? 'on' : '') + '" data-act="num" data-k="' + k + '">' + k + ' 題</button>'; }).join('') + '</div><div><button class="btn" data-act="quiz">開始測驗</button></div><div class="themes">' + Object.keys(E.pool).map(function (t) { return '<button data-act="drill" data-t="' + t + '">' + C.TYPES[t] + bar(did(t), E.pool[t].length) + '<small>' + n(did(t)) + ' / ' + n(E.pool[t].length) + ' 題</small></button>'; }).join('') + '</div></div>';
+    main.innerHTML = '<div class="page"><div><h2 class="sec">已練習 ' + n(a) + ' / ' + n(E.total) + ' 題' + (st.cyc.all ? '（第 ' + (st.cyc.all + 1) + ' 輪）' : '') + '</h2><div style="margin-top:12px">' + bar(a, E.total) + '</div></div><h2 class="sec">範圍</h2><div class="chips">' + Object.keys(KIND).map(function (k) { return '<button class="chip ' + (o.kind === k ? 'on' : '') + '" data-act="kind" data-k="' + k + '">' + KIND[k][0] + '</button>'; }).join('') + '</div><h2 class="sec">題數</h2><div class="chips">' + [10, 20, 30, 50].map(function (k) { return '<button class="chip ' + (o.n === k ? 'on' : '') + '" data-act="num" data-k="' + k + '">' + k + ' 題</button>'; }).join('') + '</div><div><button class="btn" data-act="quiz">開始測驗</button></div><div class="themes">' + Object.keys(E.pool).map(function (t) { return '<button data-act="drill" data-t="' + t + '"><b>' + C.TYPES[t] + '</b>' + bar(did(t), E.pool[t].length) + '<small>' + n(did(t)) + ' / ' + n(E.pool[t].length) + ' 題</small></button>'; }).join('') + '</div></div>';
   };
   function drill(ts, k, more, act) { start({ items: take({ n: k, types: ts }), next: act, more: more, drill: 1 }); }
   V.review = function () {
