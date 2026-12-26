@@ -157,12 +157,13 @@
     function same(a, b) { return [a.t].concat(a.alt).map(accent).some(function (x) { return [b.t].concat(b.alt).map(accent).indexOf(x) >= 0; }); }
     function clean(h, t) { var L = sylls(t), nH = Array.from(h).length; return nH && L.length === nH && !/[\s,.()]|--/.test(t) && L.every(function (p) { return SYL[p.base]; }); }
     if (TV) {
-      V = TV.V.map(function (v) { return { id: v[0], k: v[1], h: v[2], t: v[3], s: v[4], w: v[5], tall: v[6], dr: v[7] || [], g: TV.N[v[0]] }; });
+      V = TV.V.map(function (v) { return { id: v[0], k: v[1], h: v[2], t: v[3], s: v[4], w: v[5], tall: v[6], dr: v[7] || [], f: v[1] === 'fb' ? v[0] : v[8] || '', g: TV.N[v[0]] }; });
       V.forEach(function (v) {
         vById[v.id] = v; v.w.forEach(function (i) { (vOf[i] = vOf[i] || []).push(v); });
         if (v.k === 'yz' && v.t) v.t.split(' / ').forEach(function (t) { vHT[v.h.slice(1, -1) + '|' + t.toLowerCase()] = v; });
       });
-      function fin() { Object.keys(vOf).forEach(function (i) { vOf[i].sort(function (a, b) { return (TV.S[a.k][3] || 0) - (TV.S[b.k][3] || 0); }); }); } // 能嵌入的排前面
+      function ord(v) { return !TV.S[v.k][3] ? 0 : v.f ? 1 : 2; }
+      function fin() { Object.keys(vOf).forEach(function (i) { vOf[i].sort(function (a, b) { return ord(a) - ord(b); }); }); } // 能嵌入的排前面
       V.forEach(function (v) { (v.g || []).forEach(function (g, i) {
         if (g.length < 3) return; if (v.w.indexOf(g[2]) < 0) (vOf[g[2]] = vOf[g[2]] || []).push(v);
         var w = byId[g[2]]; if (!w) return; var x = { id: v.id + '_' + i, w: w, v: v, at: i }; pool.vread.push(x); if (plain(w)) pool.vmean.push(x);

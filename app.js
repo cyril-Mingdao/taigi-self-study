@@ -159,7 +159,7 @@
   function up() {
     var q = $('tqrfull'), bg = document.querySelector('.vid.big'); if (q && !q.hidden) { q.click(); return; } if (bg) { bg.classList.remove('big'); fitAll(); return; }
     if (SK.length) { popSheet(); return; } if (PS.length < 2) return;
-    PS.pop(); var p = top1(); show(p.v, p.s, p.k); main.scrollTop = p.y || 0;
+    PS.pop(); var p = top1(); show(p.v, p.s, p.k); fitAll(); /* 瀏覽器返回鍵不經過按鈕，要自己縮放 */ main.scrollTop = p.y || 0;
   }
   function back() { up(); sync(); }
   function sync() {
@@ -197,7 +197,7 @@
   /* ---------- 影片：作答後或主動點開才載入，不自動播 ---------- */
   var VK = '', VI = { full: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v2.5H5.5V10H3zm11 0h7v7h-2.5V5.5H14zM3 14h2.5v4.5H10V21H3zm15.5 0H21v7h-7v-2.5h4.5z"/></svg>', link: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7h-2.5V7.3l-8.2 8.2-1.8-1.8 8.2-8.2H14zM3 5h7v2.5H5.5v11h11V14H19v7H3z"/></svg>' };
   function mmss(s) { return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
-  function vLink(v) { return v.k === 'fb' ? 'https://www.facebook.com/ttvtaigi/videos/' + v.id + '/' : 'https://www.youtube.com/watch?v=' + v.id + (v.s ? '&t=' + v.s + 's' : ''); }
+  function vLink(v) { return v.f ? 'https://www.facebook.com/ttvtaigi/videos/' + v.f + '/' + (v.s ? '?t=' + v.s : '') : /* v.f＝臉書影片編號：台視的 YouTube 不可站外播放，改嵌同一支臉書版 */ 'https://www.youtube.com/watch?v=' + v.id + (v.s ? '&t=' + v.s + 's' : ''); }
   function vRatio(v) { return v.tall ? 9 / 16 : 16 / 9; }
   function fitV(el) { // 寬、高兩個上限取小的，框的比例固定，不用 max-height 硬切
     var v = E.vById[el.dataset.v], p = el.parentElement, inQ = p.classList.contains('vslot'), W = p.clientWidth, H;
@@ -213,9 +213,9 @@
   function mountV(slot, v) {
     slot.innerHTML = '<div class="vid" data-v="' + v.id + '"><div class="vbar"><span>▶ ' + E.SER[v.k][0] + (v.s ? ' · ' + mmss(v.s) + ' 起' : '') + '</span><button data-act="vfull" title="影片全螢幕" aria-label="影片全螢幕">' + VI.full + '</button><a href="' + vLink(v) + '" target="_blank" rel="noopener" title="看原影片" aria-label="看原影片">' + VI.link + '</a></div><div class="vfr"></div></div>';
     var el = slot.firstChild, w = fitV(el);
-    if (E.SER[v.k][3] || (location.protocol === 'file:' && v.k !== 'fb')) { /* 雙擊檔案開啟時沒有來源網址，YouTube 會回錯誤 153 */ el.querySelector('.vbar a').remove(); el.querySelector('.vbar button').outerHTML = '<a data-seen="' + v.id + '" href="' + vLink(v) + '" target="_blank" rel="noopener" title="看原影片" aria-label="看原影片">' + VI.link + '</a>'; el.querySelector('.vfr').innerHTML = '<a class="vgo" data-seen="' + v.id + '" href="' + vLink(v) + '" target="_blank" rel="noopener"><img alt="" src="https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg"><span>▶ 到 YouTube 看</span></a>'; return; }
+    if (!v.f && (E.SER[v.k][3] || location.protocol === 'file:')) { /* 雙擊檔案開啟時沒有來源網址，YouTube 會回錯誤 153 */ el.querySelector('.vbar a').remove(); el.querySelector('.vbar button').outerHTML = '<a data-seen="' + v.id + '" href="' + vLink(v) + '" target="_blank" rel="noopener" title="看原影片" aria-label="看原影片">' + VI.link + '</a>'; el.querySelector('.vfr').innerHTML = '<a class="vgo" data-seen="' + v.id + '" href="' + vLink(v) + '" target="_blank" rel="noopener"><img alt="" src="https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg"><span>▶ 到 YouTube 看</span></a>'; return; }
     var f = document.createElement('iframe');
-    f.src = v.k === 'fb' ? 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(vLink(v)) + '&show_text=false&autoplay=false&width=' + w : 'https://www.youtube-nocookie.com/embed/' + v.id + '?rel=0&playsinline=1&enablejsapi=1' + (v.s ? '&start=' + v.s : '');
+    f.src = v.f ? 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent('https://www.facebook.com/ttvtaigi/videos/' + v.f + '/') + '&show_text=false&autoplay=false&width=' + w + (v.s ? '&t=' + v.s : '') : 'https://www.youtube-nocookie.com/embed/' + v.id + '?rel=0&playsinline=1&enablejsapi=1' + (v.s ? '&start=' + v.s : '');
     f.title = v.h; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen; web-share'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
     var t = setTimeout(function () { if (el.isConnected) { var b = document.createElement('div'); b.className = 'vfb'; b.innerHTML = '<span>影片還沒載入</span><a href="' + vLink(v) + '" target="_blank" rel="noopener">到原網頁看</a>'; el.querySelector('.vfr').appendChild(b); f._b = b; } }, 9000);
     f.onload = function () { clearTimeout(t); if (f._b) f._b.remove(); }; el.querySelector('.vfr').appendChild(f);
@@ -229,7 +229,7 @@
   function reV() { document.querySelectorAll('.vid').forEach(function (e) { if (!e.closest('.card[hidden]') && !e.classList.contains('big') && document.fullscreenElement !== e) fitV(e); }); }
   document.addEventListener('fullscreenchange', function () { setTimeout(fitAll, 120); });
   function vCard(v, tag) { return '<button class="vc" data-vid="' + v.id + '"><span class="th">' + '<span>' + E.SER[v.k][0] + '</span><img loading="lazy" alt="" onerror="this.remove()" src="' + (v.k === 'fb' ? 'img/fb/' + v.id + '.webp' : 'https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg') + '">' + '</span><span class="in">' + (tag ? '<small style="margin:0">' + tag + '</small>' : '') + '<b>' + esc(v.h) + '</b>' + (v.t ? '<span class="tl">' + esc(v.t) + '</span>' : '') + '<small>' + E.SER[v.k][1] + (st.vw[v.id] ? '・看過' : '') + '</small></span></button>'; }
-  function dayList() { return E.V.filter(function (v) { return v.k !== 'fb' && v.k !== 'nw' && !E.SER[v.k][3] && v.w.length && v.h.length + (v.t || '').length * 0.55 <= 14; }); } // 標題短的才放首頁，說明一行放得下
+  function dayList() { return E.V.filter(function (v) { return v.k !== 'fb' && v.k !== 'nw' && (v.f || !E.SER[v.k][3]) && v.w.length && v.h.length + (v.t || '').length * 0.55 <= 14; }); } // 標題短的才放首頁，說明一行放得下
   function dayVideo() { var L = dayList(); return L.length ? L[hash('v' + day()) % L.length] : null; }
   function vTitle(v) { var g = v.g; return g && g.map(function (x) { return x[0]; }).join('') === v.h ? g.map(function (x) { return x[0].length > 1 && x[0].length < 7 ? '<span class="nw">' + esc(x[0]) + '</span>' : esc(x[0]); }).join('') : esc(v.h); } // 標題不從詞中間斷行
   function openVideo(v) {
@@ -430,7 +430,7 @@
   }
   function closeSheet() { while (SK.length > 1) { var t = SK.splice(SK.length - 2, 1)[0]; t.el.remove(); SK[SK.length - 1].f = t.f; } popSheet(); }
   function hush() { document.querySelectorAll('.vid').forEach(function (e) { // 開詞卡時先停影片，才聽得到發音：YouTube 暫停在原處，臉書不接受暫停指令，只能重新載入
-    if (!e._pl) return; e._pl = 0; clearTimeout(e._t); e._t = 0; var f = e.querySelector('iframe'); if (!f) return; if (E.vById[e.dataset.v].k === 'fb') f.replaceWith(f.cloneNode()); /* 換新的而不是改 src，才不會多一筆瀏覽紀錄 */ else f.contentWindow.postMessage('{"event":"command","func":"pauseVideo","args":""}', '*'); }); }
+    if (!e._pl) return; e._pl = 0; clearTimeout(e._t); e._t = 0; var f = e.querySelector('iframe'); if (!f) return; if (E.vById[e.dataset.v].f) f.replaceWith(f.cloneNode()); /* 換新的而不是改 src，才不會多一筆瀏覽紀錄 */ else f.contentWindow.postMessage('{"event":"command","func":"pauseVideo","args":""}', '*'); }); }
   function openWord(w) {
     if (!w || !addSheet('w' + w.h + '|' + w.t, '詞卡', wordHtml(w))) return; bindMic(sheetIn); fitAll();
     var pb = sheetIn.querySelector('.sp .spk'); if (pb) play(pb.dataset.play, pb); /* 點讀：開字卡就發音 */ sheetIn.querySelector('.close').focus({ preventScroll: true }); gain(1, 'c' + (w.id || w.h + w.t));
@@ -721,7 +721,7 @@
     var G = [], R = [], li = function (b, p, t, u) { R.push('<li><b>' + esc(b) + '</b>' + (p ? '（' + p + '）' : '') + (t ? '：' + t + '。' : '') + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(u) + '</a>' : '') + '</li>'); };
     li('聲母、韻母錄音與圖卡', '', '取自詹宗龍《台羅拼音系統》，14 課圖卡', 'https://cyril-mingdao.github.io/Taiwanese-Romanization/');
     li('詞目、解說、例句與錄音', '', '取自教育部《臺灣台語常用詞辭典》，採 CC BY-NC-ND 2.5 TW 授權', 'https://sutian.moe.edu.tw/');
-    Object.keys(E.SER).forEach(function (k) { var x = E.SER[k], g = G.filter(function (y) { return y.u === x[2]; })[0], c = E.V.filter(function (v) { return v.k === k; }).length; if (!c) return; if (!g) G.push(g = { n: x[1], u: x[2], s: [], p: [] }); g.s.push('<span class="nw">' + esc(x[0]) + ' ' + n(c) + ' 支</span>'); var f = k === 'fb' ? 'Facebook' : 'YouTube'; if (g.p.indexOf(f) < 0) g.p.push(f); });
+    Object.keys(E.SER).forEach(function (k) { var x = E.SER[k], g = G.filter(function (y) { return y.u === x[2]; })[0], c = E.V.filter(function (v) { return v.k === k; }).length; if (!c) return; if (!g) G.push(g = { n: x[1], u: x[2], s: [], p: [] }); g.s.push('<span class="nw">' + esc(x[0]) + ' ' + n(c) + ' 支</span>'); E.V.forEach(function (v) { if (v.k !== k) return; var f = v.f ? 'Facebook' : 'YouTube'; if (g.p.indexOf(f) < 0) g.p.push(f); }); });
     G.forEach(function (g, i) { li('影片系列' + '一二三四五六七八九十'[i] + '「' + g.n + '」', g.p.join('、'), g.s.join('、'), g.u); });
     li('影片播放', '', '以官方播放器嵌入，著作權屬原單位；更新到 ' + (window.TJV ? window.TJV.day : ''));
     li('翻譯', '', '詹宗龍台語翻譯系統；標「網友」的講法來自 iTaigi 愛台語（CC0），整句合成音來自意傳科技', 'https://cyril-mingdao.github.io/taigi-translate/');
