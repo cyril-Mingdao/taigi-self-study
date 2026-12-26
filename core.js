@@ -1,4 +1,4 @@
-/*! 從零開始學台語 core.js — 臺羅拆音、變調、出題核心 — © 2026 詹宗龍（臺中明道中學）保留一切權利。 */
+/*! 練出台語好工夫 core.js — 臺羅拆音、變調、出題核心 — © 2026 詹宗龍（臺中明道中學）保留一切權利。 */
 (function (root) {
   'use strict';
   var MARK = { '\u0301': 2, '\u0300': 3, '\u0302': 5, '\u030c': 6, '\u0304': 7, '\u030d': 8, '\u030b': 9 };
@@ -100,7 +100,7 @@
 
   var TYPES = {
     hear: '聽音選詞', mean: '看詞選意思', pick: '看意思選詞', read: '選臺羅', type: '拼臺羅', cloze: '例句填空',
-    order: '聽句重組', listen: '聽句選意思', zsnd: '聽拼音', zfill: '補拼音', tone: '聽聲調', ini: '聽聲母', fin: '聽韻母', sandhi: '變調', prov: '俗諺', vread: '新聞讀音', vmean: '新聞詞義', vnew: '新詞讀音', vcloze: '聽音補標題', vhear: '聽標題找詞', vfind: '看解說找詞', vchar: '看讀音選字', vmulti: '一字多音', vtone: '字的聲調'
+    order: '聽句重組', listen: '聽句選意思', zsnd: '聽拼音', zfill: '補拼音', tone: '聽聲調', ini: '聽聲母', fin: '聽韻母', sandhi: '變調', rule: '台語規則', prov: '俗諺', vread: '新聞讀音', vmean: '新聞詞義', vnew: '新詞讀音', vcloze: '聽音補標題', vhear: '聽標題找詞', vfind: '看解說找詞', vchar: '看讀音選字', vmulti: '一字多音', vtone: '字的聲調'
   };
   var IG = [['p', 'ph', 'b', 'm'], ['t', 'th', 'l', 'n'], ['k', 'kh', 'g', 'ng'], ['ts', 'tsh', 's', 'j']];
   var FG = [['an', 'ang', 'am', 'ann'], ['in', 'ing', 'im', 'inn'], ['at', 'ak', 'ap', 'ah'], ['it', 'ik', 'ip', 'ih'], ['ian', 'iang', 'iam', 'iann'],
@@ -214,6 +214,10 @@
       return shuffle(out);
     }
 
+    function near(k, s, tw) { // 三個最容易和 s 混淆的聲母或韻母
+      var cls = function (s) { return /nn$/.test(s) ? 1 : /[ptkh]$/.test(s) ? 2 : /[mn]$|ng$/.test(s) ? 3 : 0; }, same0 = function (y) { return (k === 'initial' ? (igOf[y.s] || []).indexOf(s) >= 0 || s === 'h' && /^(k|kh|g)$/.test(y.s) : cls(y.s) === cls(s)) ? 0 : 3; };
+      return uniq(best(pool.zsnd.filter(function (y) { return y.k === k; }), function (y) { return same0(y) + lev(s, y.s); }, 4, function (y) { return y.s === s || tw && twin(s, y.s); }), function (y) { return y.s; }, [s], 3).map(function (y) { return y.s; });
+    }
     function make(type, x) {
       var q = { type: type, key: type + ':' + x.id }, o;
       switch (type) {
@@ -253,9 +257,10 @@
         case 'zsnd': case 'zfill':
           q.z = x; q.audio = type === 'zsnd' ? 'my:' + x.id : x.a; q.ask = type === 'zsnd' ? '老師唸的是哪一個' + (x.k === 'initial' ? '聲母？' : '韻母？') : '聽發音，補上缺的' + (x.k === 'initial' ? '聲母' : '韻母');
           if (type === 'zfill') q.head = { h: x.h, t: x.bl };
-          var cls = function (s) { return /nn$/.test(s) ? 1 : /[ptkh]$/.test(s) ? 2 : /[mn]$|ng$/.test(s) ? 3 : 0; }, same0 = function (y) { return (x.k === 'initial' ? (igOf[y.s] || []).indexOf(x.s) >= 0 || x.s === 'h' && /^(k|kh|g)$/.test(y.s) : cls(y.s) === cls(x.s)) ? 0 : 3; };
-          o = uniq(best(pool.zsnd.filter(function (y) { return y.k === x.k; }), function (y) { return same0(y) + lev(x.s, y.s); }, 4, function (y) { return y.s === x.s || type === 'zfill' && twin(x.s, y.s); }), function (y) { return y.s; }, [x.s], 3);
-          return finish(q, { t: x.s }, o.map(function (y) { return { t: y.s }; }));
+          o = near(x.k, x.s, type === 'zfill');
+          return finish(q, { t: x.s }, o.map(function (t) { return { t: t }; }));
+        case 'rule':
+          q.r = x; q.ask = '台語規則 ' + (x.i + 1); q.zh = x.q[0]; q.after = x.q[5]; return finish(q, { z: x.q[1] }, x.q.slice(2, 5).map(function (z) { return { z: z }; }));
         case 'sandhi':
           var sd = sandhi(x.t, x.h, 'ok'), p = sd.list[0], h0 = Array.from(x.h)[0]; q.w = x; q.sd = sd; q.head = hj(x); q.audio = x.a; q.audio0 = single[h0 + '|' + p.s];
           q.ask = '「' + h0 + '」本調第 ' + p.tone + ' 調，在這個詞裡唸第幾調？'; q.zh = '';
@@ -292,15 +297,16 @@
     var canRead = {}; pool.read.forEach(function (w) { canRead[w.id] = 1; });
     pool.vread = pool.vread.filter(function (x) { return canRead[x.w.id]; }); pool.vnew = pool.vnew.filter(function (x) { return fakes(x).length >= 3; }); pool.vmulti = pool.vmulti.filter(function (x) { return fakes(x).length >= 3; });
     ['vread', 'vmean', 'vnew', 'vcloze', 'vhear', 'vfind', 'vchar', 'vmulti', 'vtone'].forEach(function (k) { idx[k] = {}; pool[k].forEach(function (x) { idx[k][x.id] = x; }); if (!pool[k].length) delete pool[k]; });
+    if (T.R) { pool.rule = []; T.R.forEach(function (r, i) { r.q.forEach(function (q, k) { pool.rule.push({ id: 'r' + (i + 1) + '-' + k, i: i, q: q }); }); }); idx.rule = {}; pool.rule.forEach(function (x) { idx.rule[x.id] = x; }); }
     var total = 0; Object.keys(pool).forEach(function (k) { total += pool[k].length; });
     /* ---------- 難易度：同題型內依內容排名（75%）＋題型本身難度（25%），所以每種題型都有易、中、難 ---------- */
-    var BASE = { zsnd: 0, zfill: .1, hear: 0, mean: 0, pick: 0, vhear: 0, vcloze: 0, vmean: 0, ini: .3, vchar: .4, listen: .4, tone: .4, vtone: .5, fin: .5, cloze: .5, read: .5, vread: .5, vfind: .5, order: .6, sandhi: .8, vnew: .9, vmulti: 1, type: 1, prov: 1 };
+    var BASE = { rule: .3, zsnd: 0, zfill: .1, hear: 0, mean: 0, pick: 0, vhear: 0, vcloze: 0, vmean: 0, ini: .3, vchar: .4, listen: .4, tone: .4, vtone: .5, fin: .5, cloze: .5, read: .5, vread: .5, vfind: .5, order: .6, sandhi: .8, vnew: .9, vmulti: 1, type: 1, prov: 1 };
     var rank = {}, D = {}, BK = {}, qOf = {}; W.forEach(function (w, i) { rank[w.id] = i / W.length; });
     function hash(s) { var h = 7; s = String(s); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h % 997 / 997; }
     function cost(t, x) {
       if (t === 'zsnd' || t === 'zfill') return (x.k === 'initial' ? /^(b|g|j|ng)$/.test(x.s) ? 1 : 0 : 1) + (/nn$|[ptkh]$/.test(x.s) && x.k === 'final' ? 1 : 0);
       if (t === 'order' || t === 'listen') return x.tiles.length + x.z.length / 12;
-      if (t === 'prov') return x.d.length; if (t === 'tone' || t === 'vtone') return { 1: 0, 2: 0, 5: 1, 4: 1, 8: 1, 3: 2, 7: 2 }[x.tone || parse(x.t).tone];
+      if (t === 'rule') return x.i; if (t === 'prov') return x.d.length; if (t === 'tone' || t === 'vtone') return { 1: 0, 2: 0, 5: 1, 4: 1, 8: 1, 3: 2, 7: 2 }[x.tone || parse(x.t).tone];
       if (t === 'ini') return /^(b|g|j|ng)$/.test(x.ini) ? 2 : /h$/.test(x.ini) ? 1 : 0; if (t === 'fin') return /nn$|[ptkh]$/.test(x.fin) ? 2 : /m$|ng$/.test(x.fin) ? 1 : 0;
       var w = x.R ? x.w : x.w || x, n = (x.R ? x.n : w.n); return (w ? rank[w.id] * 2 : 1.6) + n * .35 + (x.R ? x.R.length * .3 : 0) + (x.v && x.v.g ? x.v.h.length / 40 : 0);
     }
@@ -336,7 +342,7 @@
       var c = w ? qOf[w.id].filter(f) : []; var sm = c.filter(function (q) { return D[q[0]][q[1]] === D[t][id]; }); if (sm.length) c = sm; if (!c.length) c = BK[t][D[t][id]].map(function (z) { return [t, z]; }).filter(f);
       return c.length ? c[Math.floor(rnd() * c.length)].join(':') : null;
     }
-    return { Z: Zd, zc: zc, diff: diff, BK: BK, pickKeys: pickKeys, another: another, W: W, S: S, P: P, U: U, byId: byId, byHan: byHan, single: single, pool: pool, idx: idx, total: total, make: make, fromKey: fromKey, shuffle: shuffle, themes: T.themes, isSyn: isSyn, V: V, vById: vById, vOf: vOf, vHT: vHT, SER: TV ? TV.S : {} };
+    return { near: near, Z: Zd, zc: zc, diff: diff, BK: BK, pickKeys: pickKeys, another: another, W: W, S: S, P: P, U: U, byId: byId, byHan: byHan, single: single, pool: pool, idx: idx, total: total, make: make, fromKey: fromKey, shuffle: shuffle, themes: T.themes, isSyn: isSyn, V: V, vById: vById, vOf: vOf, vHT: vHT, SER: TV ? TV.S : {} };
   }
   var api = { parse: parse, sylls: sylls, sandhi: sandhi, strip: strip, num2mark: num2mark, norm: norm, accent: accent, setTone: setTone, overlap: overlap, lev: lev, TONE: TONE, TYPES: TYPES, IG: IG, FG: FG, Engine: Engine };
   if (typeof module !== 'undefined') module.exports = api; else root.TJCore = api;
