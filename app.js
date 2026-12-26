@@ -719,12 +719,12 @@
   /* 頁尾說明：粗體名稱（平台）：說明，網址另起一行；影片支數直接從題庫算，每次更新自動跟著變 */
   function srcList() {
     var G = [], R = [], li = function (b, p, t, u) { R.push('<li><b>' + esc(b) + '</b>' + (p ? '（' + p + '）' : '') + (t ? '：' + t + '。' : '') + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(u) + '</a>' : '') + '</li>'); };
-    li('聲母、韻母錄音與圖卡', '', '取自詹宗龍《台羅拼音系統》，14 課圖卡', 'https://cyril-mingdao.github.io/Taiwanese-Romanization/');
+    li('聲母、韻母錄音與圖卡', '', '取自詹宗龍《台羅拼音系統》，共 14 課；圖卡插圖由詹宗龍於 Noun Project 合法購買授權使用', 'https://cyril-mingdao.github.io/Taiwanese-Romanization/');
     li('詞目、解說、例句與錄音', '', '取自教育部《臺灣台語常用詞辭典》，採 CC BY-NC-ND 2.5 TW 授權', 'https://sutian.moe.edu.tw/');
     Object.keys(E.SER).forEach(function (k) { var x = E.SER[k], g = G.filter(function (y) { return y.u === x[2]; })[0], c = E.V.filter(function (v) { return v.k === k; }).length; if (!c) return; if (!g) G.push(g = { n: x[1], u: x[2], s: [], p: [] }); g.s.push('<span class="nw">' + esc(x[0]) + ' ' + n(c) + ' 支</span>'); E.V.forEach(function (v) { if (v.k !== k) return; var f = v.f ? 'Facebook' : 'YouTube'; if (g.p.indexOf(f) < 0) g.p.push(f); }); });
     G.forEach(function (g, i) { li('影片系列' + '一二三四五六七八九十'[i] + '「' + g.n + '」', g.p.join('、'), g.s.join('、'), g.u); });
     li('影片播放', '', '以官方播放器嵌入，著作權屬原單位；更新到 ' + (window.TJV ? window.TJV.day : ''));
-    li('翻譯', '', '詹宗龍台語翻譯系統；標「網友」的講法來自 iTaigi 愛台語（CC0），整句合成音來自意傳科技', 'https://cyril-mingdao.github.io/taigi-translate/');
+    li('翻譯', '', '詹宗龍台語翻譯系統；標「網友」的講法來自 iTaigi 愛台語（CC0），整句合成音來自<span class="nw">意傳科技</span>', 'https://cyril-mingdao.github.io/taigi-translate/');
     li('學習進度', '', '只存在這台裝置');
     return '<ol class="src">' + R.join('') + '</ol>';
   }
