@@ -250,7 +250,7 @@
           o = best(pool.listen, function (y) { return Math.abs(y.z.length - x.z.length) / 3 - overlap(x.z, y.z) * 4; }, 5, function (y) { return y.i === x.i || y.z === x.z || overlap(x.z, y.z) > 0.7; });
           return finish(q, { z: x.z }, uniq(o, function (y) { return y.z; }, [x.z], 3).map(function (y) { return { z: y.z }; }));
         case 'tone':
-          q.u = x; q.audio = x.a; q.ask = '聽到第幾調？'; q.opts = (/[ptkh]$/.test(x.b) ? [4, 8] : [1, 2, 3, 5, 7]).map(function (t) { return { tone: t }; }); q.ans = q.opts.findIndex(function (z) { return z.tone === x.tone; }); return q;
+          q.u = x; q.audio = x.a; q.ask = '聽到第幾調？'; q.opts = (/[ptkh]$/.test(x.b) ? [4, 8] : [1, 2, 3, 5, 7]).map(function (t) { return { tone: t, f: x.b }; }); q.ans = q.opts.findIndex(function (z) { return z.tone === x.tone; }); return q;
         case 'ini': case 'fin':
           q.u = x; q.audio = x.a; var k = type === 'ini' ? x.ini : x.fin, g = (type === 'ini' ? igOf : fgOf)[k];
           q.ask = type === 'ini' ? '聽到哪一個聲母？' : '聽到哪一個韻母？'; q.opts = g.map(function (z) { return { t: z }; }); q.ans = g.indexOf(k); return q;
@@ -265,7 +265,7 @@
           var sd = sandhi(x.t, x.h, 'ok'), p = sd.list[0], h0 = Array.from(x.h)[0]; q.w = x; q.sd = sd; q.head = hj(x); q.audio = x.a; q.audio0 = single[h0 + '|' + p.s];
           q.ask = '「' + h0 + '」本調第 ' + p.tone + ' 調，在這個詞裡唸第幾調？'; q.zh = '';
           var c = [p.to]; if (p.tone !== p.to) c.push(p.tone); shuffle(/[ptkh]$/.test(p.base) ? [4, 8, 2, 3] : [1, 2, 3, 7, 5]).forEach(function (t) { if (c.length < 4 && c.indexOf(t) < 0) c.push(t); });
-          c.sort(); q.opts = c.map(function (t) { return { tone: t }; }); q.ans = c.indexOf(p.to); return q;
+          c.sort(); q.opts = c.map(function (t) { return { tone: t, f: p.finBare }; }); q.ans = c.indexOf(p.to); return q;
         case 'vread': case 'vmean':
           q = make(type === 'vread' ? 'read' : 'mean', x.w); q.type = type; q.key = type + ':' + x.id; q.v = x.v; q.at = x.at; q.head = null; q.zh = '';
           q.ask = type === 'vread' ? '新聞標題裡，黃底的詞怎麼唸？' : '新聞標題裡，黃底的詞是什麼意思？'; return q;
@@ -283,7 +283,7 @@
           for (var fi = 0; fi < fk.length && S0.length < 3; fi++) { var c0 = x.R.slice(); c0[fi % c0.length] = fk[fi]; S0.push(c0.join('、')); }
           return finish(q, { t: x.R.join('、') }, S0.map(function (z) { return { t: z }; }));
         case 'vtone':
-          q.v = x.v; q.nw = x; q.w = x.w; q.head = { h: x.h, t: '' }; var pt = parse(x.t); q.ask = '這個字唸第幾調？'; q.opts = (/[ptkh]$/.test(pt.base) ? [4, 8] : [1, 2, 3, 5, 7]).map(function (t) { return { tone: t }; }); q.ans = q.opts.findIndex(function (z) { return z.tone === pt.tone; }); return q;
+          q.v = x.v; q.nw = x; q.w = x.w; q.head = { h: x.h, t: '' }; var pt = parse(x.t); q.ask = '這個字唸第幾調？'; q.opts = (/[ptkh]$/.test(pt.base) ? [4, 8] : [1, 2, 3, 5, 7]).map(function (t) { return { tone: t, f: pt.base }; }); q.ans = q.opts.findIndex(function (z) { return z.tone === pt.tone; }); return q;
         case 'vnew':
           q.v = x.v; q.nw = x; q.head = { h: x.h, t: '' }; q.ask = '這個詞怎麼唸？'; return finish(q, { t: x.t }, fakes(x).slice(0, 3).map(function (r) { return { t: r }; }));
         case 'prov':
