@@ -195,37 +195,88 @@
   };
 
   /* ---------- 影片：作答後或主動點開才載入，不自動播 ---------- */
-  var VK = '', RP = 'all', VI = { hrt: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.6 10.6 19.3C5.6 14.8 2.4 11.9 2.4 8.3 2.4 5.4 4.7 3.2 7.5 3.2c1.7 0 3.4.8 4.5 2.1 1.1-1.3 2.8-2.1 4.5-2.1 2.8 0 5.1 2.2 5.1 5.1 0 3.6-3.2 6.5-8.2 11z"/></svg>', shuf: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 3 22 7l-5.500 4V8.300h-1.700l-7.300 8.900H2v-2.600h4.300l7.300-8.900h2.900zM2 5.700h5.500l2.700 3.300-1.700 2L6.300 8.300H2zm10.600 8.200 1.700-2 .5.700v2h1.700V13l5.500 4-5.500 4v-2.700h-2.900z"/></svg>', full: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v2.5H5.5V10H3zm11 0h7v7h-2.5V5.5H14zM3 14h2.5v4.5H10V21H3zm15.5 0H21v7h-7v-2.5h4.5z"/></svg>', link: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7h-2.5V7.3l-8.2 8.2-1.8-1.8 8.2-8.2H14zM3 5h7v2.5H5.5v11h11V14H19v7H3z"/></svg>' };
+  var VK = '', RP = 'all', VI = { play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.500v17l15-8.500z"/></svg>', pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg>', hrt: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.6 10.6 19.3C5.6 14.8 2.4 11.9 2.4 8.3 2.4 5.4 4.7 3.2 7.5 3.2c1.7 0 3.4.8 4.5 2.1 1.1-1.3 2.8-2.1 4.5-2.1 2.8 0 5.1 2.2 5.1 5.1 0 3.6-3.2 6.5-8.2 11z"/></svg>', shuf: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 3 22 7l-5.500 4V8.300h-1.700l-7.300 8.900H2v-2.600h4.300l7.300-8.900h2.900zM2 5.700h5.500l2.700 3.300-1.700 2L6.300 8.300H2zm10.600 8.200 1.700-2 .5.700v2h1.700V13l5.500 4-5.500 4v-2.700h-2.900z"/></svg>', full: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v2.5H5.5V10H3zm11 0h7v7h-2.5V5.5H14zM3 14h2.5v4.5H10V21H3zm15.5 0H21v7h-7v-2.5h4.5z"/></svg>', link: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7h-2.5V7.3l-8.2 8.2-1.8-1.8 8.2-8.2H14zM3 5h7v2.5H5.5v11h11V14H19v7H3z"/></svg>' };
   function mmss(s) { return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   function vLink(v) { return v.f ? 'https://www.facebook.com/ttvtaigi/videos/' + v.f + '/' + (v.s ? '?t=' + v.s : '') : /* v.f＝臉書影片編號：台視的 YouTube 不可站外播放，改嵌同一支臉書版 */ 'https://www.youtube.com/watch?v=' + v.id + (v.s ? '&t=' + v.s + 's' : ''); }
   function vRatio(v) { return v.tall ? 9 / 16 : 16 / 9; }
-  function fitV(el) { // 寬、高兩個上限取小的，框的比例固定，不用 max-height 硬切
+  function fitV(el) { var pb0 = el.querySelector('.vpb'), PB = pb0 && pb0.parentElement === el ? pb0.offsetHeight : 0; // 寬、高兩個上限取小的，框的比例固定，不用 max-height 硬切
     var v = E.vById[el.dataset.v], p = el.parentElement, inQ = p.classList.contains('vslot'), W = p.clientWidth, H;
-    if (inQ) { var a = p.closest('.ask'), cs = getComputedStyle(a); H = a.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 52; var hd = Math.min(a.clientHeight * 0.24, 110), ok = (H - hd) * vRatio(v) >= (v.tall ? 170 : Math.min(W - 6, 300)); a.querySelector('.stage').style.display = ok ? '' : 'none'; H -= ok ? hd : -6; } else { var cd = p.closest('.card'), vq = cd.querySelector('.vsh'); vq.classList.toggle('tallv', innerHeight <= 460 || (innerWidth > 820 && !!v.tall)); var mx = innerHeight * (innerWidth <= 700 ? 0.92 : 1) - (innerWidth <= 700 ? 8 : Math.min(60, innerWidth * 0.04) + 8); el.style.width = '100px'; el.querySelector('.vfr').style.height = '0'; var sd = cd.querySelector('.vside'), wide = innerWidth > 820 || innerHeight <= 460, pb = parseFloat(getComputedStyle(cd).paddingBottom); sd.style.setProperty('--z', 1); sd.style.maxHeight = '';
-      H = wide ? mx - (p.getBoundingClientRect().top - cd.getBoundingClientRect().top) - pb - 54 : mx - cd.scrollHeight - 8;
-      if (!wide && H * vRatio(v) < W * 0.7) H = mx * 0.38; sd.style.maxHeight = Math.max(60, wide ? H + 44 : mx - (p.getBoundingClientRect().top - cd.getBoundingClientRect().top) - pb - 70 - Math.min(H, W / vRatio(v))) + 'px'; if (!wide) fitZ(sd, 0.4, 1.5); }
-    if (!inQ && wide) { var vs = cd.querySelector('.vsh'), full = vs.clientWidth, gp = parseFloat(getComputedStyle(vs).columnGap) || 0; W = Math.min(full * (innerHeight <= 460 ? 0.54 : innerWidth > 820 ? 0.68 : 0.58), H * vRatio(v) + 6, v.tall ? 480 : 1400); vs.style.gridTemplateColumns = Math.floor(W) + 'px minmax(0,1fr)'; var h2 = vs.querySelector('h2'), hq = vs.classList.contains('tallv') ? h2.offsetHeight + (parseFloat(getComputedStyle(vs).rowGap) || 0) : 0; sd.style.maxHeight = sd.style.height = Math.max(60, (innerHeight <= 460 ? Math.floor(H) : Math.floor(W / vRatio(v))) + 44 - hq) + 'px'; fitZ(sd, 0.4, 2.6); } else if (!inQ) { sd.style.height = ''; cd.querySelector('.vsh').style.gridTemplateColumns = ''; }
+    if (inQ) { var a = p.closest('.ask'), cs = getComputedStyle(a); H = a.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 52 - PB; var hd = Math.min(a.clientHeight * 0.24, 110), ok = (H - hd) * vRatio(v) >= (v.tall ? 170 : Math.min(W - 6, 300)); a.querySelector('.stage').style.display = ok ? '' : 'none'; H -= ok ? hd : -6; } else { var cd = p.closest('.card'), vq = cd.querySelector('.vsh'); vq.classList.toggle('tallv', innerHeight <= 460 || (innerWidth > 820 && !!v.tall)); var mx = innerHeight * (innerWidth <= 700 ? 0.92 : 1) - (innerWidth <= 700 ? 8 : Math.min(60, innerWidth * 0.04) + 8); el.style.width = '100px'; el.querySelector('.vfr').style.height = '0'; var sd = cd.querySelector('.vside'), wide = innerWidth > 820 || innerHeight <= 460, pb = parseFloat(getComputedStyle(cd).paddingBottom); sd.style.setProperty('--z', 1); sd.style.maxHeight = '';
+      H = wide ? mx - (p.getBoundingClientRect().top - cd.getBoundingClientRect().top) - pb - 54 - PB : mx - cd.scrollHeight - 8;
+      if (!wide && (H + PB) * vRatio(v) < W * 0.7) H = mx * 0.38 - PB; sd.style.maxHeight = Math.max(60, wide ? H + 44 + PB : mx - (p.getBoundingClientRect().top - cd.getBoundingClientRect().top) - pb - 70 - PB - Math.min(H, W / vRatio(v))) + 'px'; if (!wide) { fitZ(sd, 0.4, 1.5); var so = sd.scrollHeight - sd.clientHeight; if (so > 0) { H = Math.min(H, W / vRatio(v)) - so - 2; sd.style.maxHeight = parseFloat(sd.style.maxHeight) + so + 2 + 'px'; } } }
+    if (!inQ && wide) { var vs = cd.querySelector('.vsh'), full = vs.clientWidth, gp = parseFloat(getComputedStyle(vs).columnGap) || 0; W = Math.min(full * (innerHeight <= 460 ? 0.54 : innerWidth > 820 ? 0.68 : 0.58), H * vRatio(v) + 6, v.tall ? 480 : 1400); vs.style.gridTemplateColumns = Math.floor(W) + 'px minmax(0,1fr)'; var h2 = vs.querySelector('h2'), hq = vs.classList.contains('tallv') ? h2.offsetHeight + (parseFloat(getComputedStyle(vs).rowGap) || 0) : 0; sd.style.maxHeight = sd.style.height = Math.max(60, (innerHeight <= 460 ? Math.floor(H) : Math.floor(W / vRatio(v))) + 44 + PB - hq) + 'px'; fitZ(sd, 0.4, 2.6); } else if (!inQ) { sd.style.height = ''; cd.querySelector('.vsh').style.gridTemplateColumns = ''; }
     var w = Math.max(90, Math.min(W - 6, H * vRatio(v), v.tall ? 480 : 1400)); el.style.width = Math.floor(w) + 6 + 'px'; el.querySelector('.vfr').style.height = Math.floor(w / vRatio(v)) + 'px';
     if (!inQ) { var hh = cd.querySelector('.vsh h2'), hf; hh.style.fontSize = ''; if (wide) for (hf = parseFloat(getComputedStyle(hh).fontSize); hf > 15 && cd.scrollHeight > cd.clientHeight; hf--) hh.style.fontSize = hf - 1 + 'px'; } // 標題太長先縮標題，不縮影片
     if (!inQ) { var ov = cd.scrollHeight - cd.clientHeight; if (ov > 0) { w = Math.max(90, w - (ov + 2) * vRatio(v)); el.style.width = Math.floor(w) + 6 + 'px'; el.querySelector('.vfr').style.height = Math.floor(w / vRatio(v)) + 'px'; } } // 還有滑軌就把影片縮到剛好放得下
-    var lb = el.querySelector('.vbar span'), f, k = 0; if (lb) { lb.dataset.t = lb.dataset.t || lb.textContent; var ls = lb.dataset.t.split(' · ')[0], T = [lb.dataset.t, ls, ls.replace('▶ ', ''), '']; for (; k < 4; k++) { lb.textContent = T[k]; for (f = 15; f >= 11; f--) { lb.style.fontSize = f + 'px'; if (lb.scrollWidth <= lb.clientWidth) { k = 9; break; } } } } // 影片列放不下：縮字→收掉秒數→收掉名稱，不出現被切的字
+    el.classList.toggle('tiny', inQ && w < 220); // 題目裡影片太窄，進度條放不下就收起來，全螢幕時仍有
+    var lb = el.querySelector('.vbar>span'), f, k = 0; if (lb) { lb.dataset.t = lb.dataset.t || lb.textContent; var ls = lb.dataset.t.split(' · ')[0], T = [lb.dataset.t, ls, ls.replace('▶ ', ''), '']; for (; k < 4; k++) { lb.textContent = T[k]; for (f = 15; f >= 11; f--) { lb.style.fontSize = f + 'px'; if (lb.scrollWidth <= lb.clientWidth) { k = 9; break; } } } } // 影片列放不下：縮字→收掉秒數→收掉名稱，不出現被切的字
     return Math.floor(w);
   }
   function favV(id) { var on = !!st.fav['v:' + id]; return '<button class="hrt' + (on ? ' on' : '') + '" data-fav="v:' + id + '" title="我的最愛" aria-label="我的最愛" aria-pressed="' + on + '">' + VI.hrt + '</button>'; }
   function mountV(slot, v, auto) { slot.innerHTML = '<div class="vid"></div>'; loadV(slot.firstChild, v, auto); }
   function loadV(el, v, auto) { // 換片時 .vid 不換，全螢幕才不會跳掉
     var inQ = el.parentElement.classList.contains('vslot'), nx = '<div class="vsn">' + VI.shuf + '<b>換下一支</b></div>', no = !v.f && (E.SER[v.k][3] || location.protocol === 'file:'); /* 雙擊檔案開啟時沒有來源網址，YouTube 會回錯誤 153 */
-    clearTimeout(el._t); el._t = 0; el._pl = 0; el.dataset.v = v.id; el.style.setProperty('--r', vRatio(v).toFixed(4));
-    el.innerHTML = '<div class="vbar"><span>▶ ' + E.SER[v.k][0] + (v.s ? ' · ' + mmss(v.s) + ' 起' : '') + '</span>' + favV(v.id) + (inQ ? '' : '<button data-act="vnext" title="隨機換下一支" aria-label="隨機換下一支">' + VI.shuf + '</button>') + (no ? '' : '<button data-act="vfull" title="影片全螢幕" aria-label="影片全螢幕">' + VI.full + '</button>') + '<a' + (no ? ' data-seen="' + v.id + '"' : '') + ' href="' + vLink(v) + '" target="_blank" rel="noopener" title="看原影片" aria-label="看原影片">' + VI.link + '</a></div><div class="vfr">' + (inQ ? '' : '<div class="vsw">' + nx + '<div class="vsm"></div>' + nx + '</div>') + '</div>';
-    var box = el.querySelector('.vsm') || el.querySelector('.vfr'), full = isFull(el), w = full ? 0 : fitV(el); if (!inQ) swipe(el); if (full) w = Math.floor(Math.min(box.clientWidth, box.clientHeight * vRatio(v)));
+    clearTimeout(el._t); clearInterval(el._iv); el._t = 0; el._pl = 0; el._c = null; el._dr = 0; el._au = !!auto; el.classList.remove('nobar'); el.dataset.v = v.id; el.style.setProperty('--r', vRatio(v).toFixed(4));
+    el.innerHTML = '<div class="vbar"><span>▶ ' + E.SER[v.k][0] + (v.s ? ' · ' + mmss(v.s) + ' 起' : '') + '</span>' + favV(v.id) + (inQ ? '' : '<button data-act="vnext" title="隨機換下一支" aria-label="隨機換下一支">' + VI.shuf + '</button>') + (no ? '' : '<button data-act="vfull" title="影片全螢幕" aria-label="影片全螢幕">' + VI.full + '</button>') + '<a' + (no ? ' data-seen="' + v.id + '"' : '') + ' href="' + vLink(v) + '" target="_blank" rel="noopener" title="看原影片" aria-label="看原影片">' + VI.link + '</a></div><div class="vfr">' + (inQ ? '' : '<div class="vsw">' + nx + '<div class="vsm"></div>' + nx + '</div>') + '</div>' + (no ? '' : '<div class="vpb"><button data-act="vplay" title="播放／暫停" aria-label="播放">' + VI.play + '</button><input type="range" class="vrg" min="0" max="1" step="0.1" value="0" disabled aria-label="影片進度，拖動可跳到任一秒"><span class="vtm">0:00 / 0:00</span></div>');
+    placeP(el); var box = el.querySelector('.vsm') || el.querySelector('.vfr'), full = isFull(el), w = full ? 0 : fitV(el); if (!inQ) swipe(el); if (full) w = Math.floor(Math.min(box.clientWidth, box.clientHeight * vRatio(v)));
     if (no) { box.innerHTML = '<a class="vgo" data-seen="' + v.id + '" href="' + vLink(v) + '" target="_blank" rel="noopener"><img alt="" src="https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg"><span>▶ 到 YouTube 看</span></a>'; return; }
-    var f = document.createElement('iframe');
-    f.src = v.f ? 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent('https://www.facebook.com/ttvtaigi/videos/' + v.f + '/') + '&show_text=false&autoplay=false&width=' + w + (v.s ? '&t=' + v.s : '') : 'https://www.youtube-nocookie.com/embed/' + v.id + '?rel=0&playsinline=1&enablejsapi=1' + (auto ? '&autoplay=1' : '') + (v.s ? '&start=' + v.s : '');
-    f.title = v.h; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen; web-share'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
-    var t = setTimeout(function () { if (f.isConnected) { var b = document.createElement('div'); b.className = 'vfb'; b.innerHTML = '<span>影片還沒載入</span><a href="' + vLink(v) + '" target="_blank" rel="noopener">到原網頁看</a>'; box.appendChild(b); f._b = b; } }, 9000);
-    f.onload = function () { clearTimeout(t); if (f._b) f._b.remove(); }; box.appendChild(f);
-    if (auto && !v.f) { /* 臉書帶自動播放參數不會播，點開還會變靜音，所以只有 YouTube 自動播 */ el._pl = 1; el._t = setTimeout(function () { el._t = 0; if (f.isConnected) { st.vw[v.id] = 1; gain(10, 'v' + v.id); save(); } }, 20000); } // 隨機換來的 YouTube 會自己播，看滿 20 秒才算看過
+    var c = el._c = { on: false, t: v.s || 0, d: 0 }, late = setTimeout(function () { if (el._c === c && !c.d) { el.classList.add('nobar'); if (!isFull(el)) reV(); } }, 12000); // 讀不到進度就收起進度條，影片照樣能看
+    c.up = function () { if (el._c !== c || !el.isConnected) { clearInterval(c.iv); return; } if (c.d && el.classList.contains('nobar')) { el.classList.remove('nobar'); if (!isFull(el)) reV(); } if (c.d) clearTimeout(late); if (c.on) { el._pl = 1; if (el._au && !el._t) { el._au = false; el._t = setTimeout(function () { el._t = 0; if (el._c === c && el.isConnected) { st.vw[v.id] = 1; gain(10, 'v' + v.id); save(); } }, 20000); } } drawP(el); }; // 自動播的影片，真的播了 20 秒才算看過
+    if (v.f && location.protocol !== 'file:') fbLoad(el, box, v, w, auto, c); else plain(el, box, v, w, auto, c);
   }
+  function plain(el, box, v, w, auto, c) { // 一般嵌入：YouTube 用 postMessage 讀進度；臉書官方工具載不到時也走這裡（沒有進度條）
+    var f = document.createElement('iframe');
+    f.src = v.f ? 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent('https://www.facebook.com/ttvtaigi/videos/' + v.f + '/') + '&show_text=false&autoplay=false&width=' + w + (v.s ? '&t=' + v.s : '') : 'https://www.youtube-nocookie.com/embed/' + v.id + '?rel=0&playsinline=1&enablejsapi=1' + (/^http/.test(location.origin) ? '&origin=' + encodeURIComponent(location.origin) : '') + (auto ? '&autoplay=1' : '') + (v.s ? '&start=' + v.s : '');
+    f.title = v.h; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen; web-share'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
+    var t = setTimeout(function () { slow(box, v, f); }, 9000);
+    f.onload = function () { clearTimeout(t); if (f._b) f._b.remove(); if (v.f) return; var k = 0, h = setInterval(function () { if (++k > 40 || c.d || !f.isConnected) { clearInterval(h); return; } f.contentWindow.postMessage('{"event":"listening","id":1,"channel":"widget"}', '*'); }, 250); }; box.appendChild(f);
+    if (v.f) { el.classList.add('nobar'); if (!isFull(el)) reV(); return; }
+    var cmd = function (fn, a) { if (f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: fn, args: a || [] }), '*'); };
+    c.win = f.contentWindow; c.play = function () { cmd('playVideo'); }; c.pause = function () { cmd('pauseVideo'); }; c.seek = function (x, end) { cmd('seekTo', [x, !!end]); };
+  }
+  window.addEventListener('message', function (e) { // YouTube 播放器回報進度
+    if (!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin) || typeof e.data !== 'string') return; var o; try { o = JSON.parse(e.data).info; } catch (x) { return; } if (!o || typeof o !== 'object') return;
+    document.querySelectorAll('.vid').forEach(function (el) { var c = el._c; if (!c || c.win !== e.source) return; if (o.duration > 0) c.d = o.duration; if (typeof o.currentTime === 'number' && (o.currentTime || c.on)) c.t = o.currentTime; if (typeof o.playerState === 'number') c.on = o.playerState === 1 || o.playerState === 3; c.up(); });
+  });
+  var fbP = null, fbN = 0, fbW = {}, fbBad = false; // fbBad＝這次連線臉書不給用官方工具（會轉去登入頁），之後直接用一般嵌入
+  function fbSdk() { // 臉書官方播放工具，第一次開臉書影片才載入
+    if (!fbP) fbP = new Promise(function (ok, no) {
+      var r = document.createElement('div'), x = document.createElement('script'), t = setTimeout(no, 7000); r.id = 'fb-root'; document.body.appendChild(r);
+      window.fbAsyncInit = function () { clearTimeout(t); window.FB.init({ xfbml: false, version: 'v21.0' }); window.FB.Event.subscribe('xfbml.ready', function (m) { if (m.type === 'video' && fbW[m.id]) { fbW[m.id](m.instance); delete fbW[m.id]; } }); ok(); };
+      x.src = 'https://connect.facebook.net/zh_TW/sdk.js'; x.async = true; x.onerror = function () { clearTimeout(t); no(); }; document.head.appendChild(x);
+    }).catch(function () { fbP = null; throw 0; }); return fbP;
+  }
+  function fbLoad(el, box, v, w, auto, c) {
+    if (fbBad) { plain(el, box, v, w, auto, c); return; }
+    var t, bad = function () { clearTimeout(t); if (c.seek || el._c !== c || !el.isConnected) return; fbBad = true; var o = box.querySelector('.fbw'); if (o) o.remove(); plain(el, box, v, w, auto, c); };
+    t = setTimeout(bad, 10000);
+    fbSdk().then(function () {
+      if (el._c !== c || !el.isConnected) return; var id = 'fbv' + (++fbN), d = document.createElement('div'); d.className = 'fbw'; d.innerHTML = '<div class="fb-video" id="' + id + '" data-href="https://www.facebook.com/ttvtaigi/videos/' + v.f + '/" data-width="' + Math.max(220, w) + '" data-show-text="false" data-lazy="false"></div>';
+      new MutationObserver(function (_, ob) { var f = d.querySelector('iframe'); if (f) { ob.disconnect(); f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen; web-share'; f.addEventListener('load', function () { setTimeout(bad, 3500); }); } }).observe(d, { childList: true, subtree: true });
+      fbW[id] = function (I) {
+        clearTimeout(t); if (el._c !== c || !d.isConnected) return; var on = function (b) { return function () { c.on = b; c.up(); }; };
+        I.subscribe('startedPlaying', on(true)); I.subscribe('paused', on(false)); I.subscribe('finishedPlaying', on(false));
+        c.play = function () { I.play(); }; c.pause = function () { I.pause(); }; c.seek = function (x) { I.seek(x); };
+        if (v.s) I.seek(v.s); /* 臉書伺服器用 Permissions-Policy: autoplay=() 禁止外部啟動有聲播放，第一次一定要在影片上點；播過後才能由進度條的播放鈕控制 */
+        c.iv = el._iv = setInterval(function () { c.d = I.getDuration() || 0; c.t = I.getCurrentPosition() || 0; c.up(); }, 250);
+      }; box.appendChild(d); window.FB.XFBML.parse(d);
+    }, bad);
+  }
+  function slow(box, v, o) { if (!o.isConnected) return; var b = document.createElement('div'); b.className = 'vfb'; b.innerHTML = '<span>影片還沒載入</span><a href="' + vLink(v) + '" target="_blank" rel="noopener">到原網頁看</a>'; box.appendChild(b); o._b = b; }
+  function placeP(el) { // 題目裡空間小：進度條併進上方那一列；全螢幕和影片頁放在影片下方
+    var p = el.querySelector('.vpb'), b = el.querySelector('.vbar'), up = el.parentElement.classList.contains('vslot') && !isFull(el); if (!p) return; el.classList.toggle('inl', up);
+    if (up && p.parentElement !== b) b.insertBefore(p, b.children[1]); else if (!up && p.parentElement !== el) el.appendChild(p);
+  }
+  function drawP(el) {
+    var c = el._c, r = el.querySelector('.vrg'), b = el.querySelector('.vpb button'); if (!r || !c) return; var x = el._dr ? +r.value : Math.min(c.t, c.d || c.t);
+    if (c.d) { r.disabled = false; if (+r.max !== c.d) r.max = c.d; } if (!el._dr) r.value = x; r.style.setProperty('--p', (c.d ? x / c.d * 100 : 0) + '%');
+    var t = mmss(Math.floor(x)) + ' / ' + mmss(Math.floor(c.d)), m = el.querySelector('.vtm'); if (m.textContent !== t) { m.textContent = t; r.setAttribute('aria-valuetext', t); }
+    if (b._on !== c.on) { b._on = c.on; b.innerHTML = c.on ? VI.pause : VI.play; b.setAttribute('aria-label', c.on ? '暫停' : '播放'); }
+  }
+  document.addEventListener('input', function (e) { // 飛梭：拖動時畫面跟著跳，放開才定位
+    if (e.target.className !== 'vrg') return; var el = e.target.closest('.vid'), c = el._c, n = Date.now(); if (!el._dr) el._wp = c.on; el._dr = 1; clearTimeout(el._dt); el._dt = setTimeout(function () { el._dr = 0; }, 1500); drawP(el); if (c.seek && n - (el._ds || 0) > 300) { el._ds = n; c.seek(+e.target.value, false); }
+  });
+  document.addEventListener('change', function (e) { if (e.target.className !== 'vrg') return; var el = e.target.closest('.vid'), c = el._c; clearTimeout(el._dt); c.t = +e.target.value; if (c.seek) { c.seek(c.t, true); if (el._wp) c.play(); } el._wp = 0; el._dt = setTimeout(function () { el._dr = 0; }, 400); drawP(el); }); // 播放器回報新位置前先不更新，拖鈕才不會彈回去
   function isFull(el) { return el.classList.contains('big') || document.fullscreenElement === el || document.webkitFullscreenElement === el; }
   /* 左右滑：播放器放在三格捲軸的中間，手指在影片上滑也會帶動捲軸，不必蓋東西在播放器上；停在旁邊那格就換片 */
   function midV(sw) { if (sw && sw.clientWidth) { sw._w = sw.clientWidth; sw.scrollLeft = sw.clientWidth; } }
@@ -247,7 +298,7 @@
   }
   function topV() { var k = SK[SK.length - 1]; return k && k.el.querySelector('.vsw') ? k.el.querySelector('.vid') : null; }
   var tx0 = null;
-  document.addEventListener('touchstart', function (e) { var t = e.touches[0]; tx0 = e.touches.length === 1 && topV() && sheetIn.contains(e.target) && !e.target.closest('.vsw') && t.clientX > 24 && t.clientX < innerWidth - 24 ? [t.clientX, t.clientY] : null; }, { passive: true });
+  document.addEventListener('touchstart', function (e) { var t = e.touches[0]; tx0 = e.touches.length === 1 && topV() && sheetIn.contains(e.target) && !e.target.closest('.vsw,.vpb') && t.clientX > 24 && t.clientX < innerWidth - 24 ? [t.clientX, t.clientY] : null; }, { passive: true });
   document.addEventListener('touchend', function (e) { if (!tx0) return; var t = e.changedTouches[0], x = Math.abs(t.clientX - tx0[0]), y = Math.abs(t.clientY - tx0[1]), v = topV(); tx0 = null; if (v && x > 60 && x > y * 2) nextV(v); }, { passive: true }); // 影片以外的地方滑也可以
   window.addEventListener('blur', function () { setTimeout(function () { var a = document.activeElement; if (a && a.tagName === 'IFRAME') { tok++; clr(); try { au.pause(); } catch (e) {} var b = a.closest('.vid'); if (b) saw(b.dataset.v, b); } }, 0); });
   function saw(id, el) { // 看過就記；頁內影片點開播放 20 秒後給 XP，另開原網頁的無法得知看多久，只給 2
@@ -255,7 +306,7 @@
     el._t = setTimeout(function () { el._t = 0; if (el.isConnected) gain(10, 'v' + id); }, 20000);
   }
   document.addEventListener('click', function (e) { var a = e.target.closest('[data-seen]'); if (a) saw(a.dataset.seen); });
-  function reV() { document.querySelectorAll('.vid').forEach(function (e) { if (e.closest('.card[hidden]')) return; if (!isFull(e)) fitV(e); midV(e.querySelector('.vsw')); }); }
+  function reV() { document.querySelectorAll('.vid').forEach(function (e) { if (e.closest('.card[hidden]')) return; placeP(e); if (!isFull(e)) fitV(e); midV(e.querySelector('.vsw')); }); }
   document.addEventListener('fullscreenchange', function () { setTimeout(fitAll, 120); });
   function vCard(v, tag) { return '<button class="vc" data-vid="' + v.id + '"><span class="th">' + '<span>' + E.SER[v.k][0] + '</span><img loading="lazy" alt="" onerror="this.remove()" src="' + (v.k === 'fb' ? 'img/fb/' + v.id + '.webp' : 'https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg') + '"><i class="hb" data-hb="' + v.id + '"' + (st.fav['v:' + v.id] ? '' : ' hidden') + '>' + VI.hrt + '</i></span><span class="in">' + (tag ? '<small style="margin:0">' + tag + '</small>' : '') + '<b>' + (v.k === 'jw' || v.k === 'hn' || v.k === 'tk' ? esc(v.h).replace(' ', '<br>') : v.k === 'sx' || v.k === 'th' ? esc(v.h).replace('」', '」<br>') : esc(v.h)) + '</b>' + (v.t ? '<span class="tl">' + esc(v.t) + '</span>' : '') + '<small>' + E.SER[v.k][1] + (st.vw[v.id] ? '・看過' : '') + '</small></span></button>'; }
   function dayList() { return E.V.filter(function (v) { return v.k !== 'fb' && v.k !== 'nw' && (v.f || !E.SER[v.k][3]) && v.w.length && v.h.length + (v.t || '').length * 0.55 <= 14; }); } // 標題短的才放首頁，說明一行放得下
@@ -263,9 +314,9 @@
   function vTitle(v) { var g = v.g; return g && g.map(function (x) { return x[0]; }).join('') === v.h ? g.map(function (x) { return x[0].length > 1 && x[0].length < 7 ? '<span class="nw">' + esc(x[0]) + '</span>' : esc(x[0]); }).join('') : esc(v.h); } // 標題不從詞中間斷行
   function vHtml(v) {
     var ws = v.w.map(byId).filter(Boolean), seg = v.g ? v.g.filter(function (g) { return g.length > 2; }) : [];
-    return [vTitle(v) + (v.t ? ' <span class="tl" style="font-weight:500">' + esc(v.t) + '</span>' : ''),
+    return [vTitle(v) + (v.t ? ' <span class="tl vtl">' + esc(v.t).split(' ').map(function (x) { return '<span class="nw">' + x + '</span>'; }).join(' ') + '</span>' : ''),
       (ws.length ? '<div class="list">' + ws.map(function (w) { return item(w); }).join('') + '</div>' : '') + (seg.length ? '<div class="pair">' + seg.map(function (g) { return '<button data-pen="' + esc(g[0] + '|' + g[1]) + '">' + esc(g[0]) + ' <span class="tl">' + esc(g[1]) + '</span></button>'; }).join('') + '</div>' : '') +
-      '<p class="note">來源：<a href="' + esc(E.SER[v.k][2]) + '" target="_blank" rel="noopener" style="color:inherit">' + E.SER[v.k][1] + '</a><span class="nw">，著作權屬原單位。</span></p>'];
+      '<p class="note"><span class="nw">來源：<a href="' + esc(E.SER[v.k][2]) + '" target="_blank" rel="noopener" style="color:inherit">' + E.SER[v.k][1] + '</a>，</span><span class="nw">著作權屬原單位。</span></p>'];
   }
   function openVideo(v, rp) { // rp＝隨機播放的範圍，由「隨機播放」鈕進來才自動播
     if (!v) return; var x = vHtml(v);
@@ -465,8 +516,8 @@
     if (L.f && L.f.isConnected && L.f.focus) L.f.focus({ preventScroll: true });
   }
   function closeSheet() { while (SK.length > 1) { var t = SK.splice(SK.length - 2, 1)[0]; t.el.remove(); SK[SK.length - 1].f = t.f; } popSheet(); }
-  function hush() { document.querySelectorAll('.vid').forEach(function (e) { // 開詞卡時先停影片，才聽得到發音：YouTube 暫停在原處，臉書不接受暫停指令，只能重新載入
-    if (!e._pl) return; e._pl = 0; clearTimeout(e._t); e._t = 0; var f = e.querySelector('iframe'); if (!f) return; if (E.vById[e.dataset.v].f) f.replaceWith(f.cloneNode()); /* 換新的而不是改 src，才不會多一筆瀏覽紀錄 */ else f.contentWindow.postMessage('{"event":"command","func":"pauseVideo","args":""}', '*'); }); }
+  function hush() { document.querySelectorAll('.vid').forEach(function (e) { // 開詞卡時先停影片，才聽得到發音：能控制的就暫停在原處，不能控制的才重新載入
+    if (!e._pl) return; e._pl = 0; clearTimeout(e._t); e._t = 0; if (e._c && e._c.pause) { e._c.pause(); return; } var f = e.querySelector('iframe'); if (f) f.replaceWith(f.cloneNode()); /* 換新的而不是改 src，才不會多一筆瀏覽紀錄 */ }); }
   function openWord(w) {
     if (!w || !addSheet('w' + w.h + '|' + w.t, '詞卡', wordHtml(w))) return; bindMic(sheetIn); fitAll();
     var pb = sheetIn.querySelector('.sp .spk'); if (pb) play(pb.dataset.play, pb); /* 點讀：開字卡就發音 */ sheetIn.querySelector('.close').focus({ preventScroll: true }); gain(1, 'c' + (w.id || w.h + w.t));
@@ -823,7 +874,7 @@
   V.sound = function (s) {
     s = s || 'tone'; var h = '<div class="page' + (s === 'fin' ? '' : ' fl') + '">' + lvCard(1) + '<div class="chips">' + [['tone', '聲調'], ['ini', '聲母'], ['fin', '韻母'], ['sandhi', '變調'], ['rule', '規則']].map(function (x) { return '<button class="chip ' + (x[0] === s ? 'on' : '') + '" data-go="sound" data-sub="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '<button class="btn" style="margin-left:auto" data-act="drill" data-t="' + s + '">練' + { tone: '聽聲調', ini: '聽聲母', fin: '聽韻母', sandhi: '變調', rule: '規則' }[s] + '</button></div>';
     if (s === 'rule') h += ruleGrid(0, 10);
-    if (s === 'tone') h += '<div class="tones">' + [1, 2, 3, 4, 5, 6, 7, 8].map(function (t) { var x = t === 6 ? [C.TONE[2][0], 0, '狗', 'káu', 4329] : C.TONE[t]; return '<button data-play="' + tnA(t) + '">' + tt(t) + '<span><span class="n">第 ' + t + ' 調 ' + x[0] + '</span><br><span class="tl"><b>' + x[2] + '</b> ' + x[3] + '</span></span>' + contour(t === 6 ? 2 : t) + '</button>'; }).join('') + '</div><p style="font-size:18px;line-height:1.7;color:#444">口訣：獅、虎、豹、鱉、猴、狗、象、鹿。第 6 調和第 2 調相同；第 4、8 調短促，字尾有 p、t、k、h。</p>';
+    if (s === 'tone') h += '<div class="tones">' + [1, 2, 3, 4, 5, 6, 7, 8].map(function (t) { var x = t === 6 ? [C.TONE[2][0], 0, '狗', 'káu', 4329] : C.TONE[t]; return '<button data-play="' + tnA(t) + '">' + tt(t) + '<span><span class="n">第 ' + t + ' 調 ' + x[0] + '</span><br><span class="tl"><b>' + x[2] + '</b> ' + x[3] + '</span></span><img class="ta" src="img/tone/' + t + '.webp" width="320" height="320" alt="' + x[2] + '"><span class="tc">' + contour(t === 6 ? 2 : t) + '<b class="yy' + (t > 4 ? ' yg' : '') + '">' + (t > 4 ? '陽' : '陰') + '平上去入'[(t - 1) % 4] + '</b></span></button>'; }).join('') + '</div><p style="font-size:18px;line-height:1.7;color:#444">口訣：獅、虎、豹、鱉、猴、狗、象、鹿。<br>聲調分平、上、去、入，各有陰陽：第 1～4 調是陰，第 5～8 調是陽。第 6 調和第 2 調相同；第 4、8 調短促，<span class="nw">字尾有 p、t、k、h。</span></p>';
     if (s === 'ini') h += '<div class="sounds">' + Object.keys(HOW).map(function (k) { return sndCard(k, HOW[k], exw(function (p) { return p.ini === k; }), 'initial/' + k); }).join('') + sndCard('－', '沒有聲母，直接從韻母開始', exw(function (p) { return !p.ini; })) + '</div>';
     if (s === 'fin') h += FIN.map(function (g) { return '<h2 class="sec">' + g[0] + '</h2><div class="sounds">' + g[1].split(' ').map(function (k) { var L = exw(function (p) { return p.finBare === k; }); if (!L.length) return ''; return sndCard(k, FH[k] || (/nn$/.test(k) ? '把 ' + k.slice(0, -2) + ' 唸進鼻子裡' : /[ptkh]$/.test(k) ? k.slice(0, -1) + ' 唸到一半就' + { p: '閉嘴', t: '用舌尖擋住', k: '用舌根擋住', h: '收在喉嚨' }[k.slice(-1)] : k === 'ng' ? '像「黃」n̂g，舌根出鼻音' : k === 'm' ? '閉著嘴出鼻音' : k === 'ian' ? '像ㄧㄢ' : ''), L, 'final/' + k); }).join('') + '</div>'; }).join('');
     if (s === 'sandhi') h += '<div class="srow"><div class="card">' + sdaBox() + '</div><div class="rg r3">' + SR3 + '</div></div><h2 class="sec">同一個字，聽兩次</h2><div class="slist">' + E.pool.sandhi.filter(function (w) { return E.single[Array.from(w.h)[0] + '|' + C.sylls(w.t)[0].s]; }).slice(0, 30).map(function (w) { var p = C.sandhi(w.t, w.h, 'ok').list[0], c = Array.from(w.h)[0]; return '<div class="it" style="flex-direction:column"><div class="pair"><button data-play="' + E.single[c + '|' + p.s] + '">' + c + ' <span class="tl">' + esc(p.s) + '</span></button><button data-play="' + w.a + '">' + esc(w.h) + ' <span class="tl">' + esc(w.t) + '</span></button></div><p style="margin:0">「' + c + '」第 ' + p.tone + ' 調 → 第 ' + p.to + ' 調</p></div>'; }).join('') + '</div><p style="color:#444;line-height:1.6">第 5 調在偏泉腔地區變第 3 調，本站採偏漳腔的第 7 調。「地動」這類「主角＋動作」的詞，前字不變調。</p>';
@@ -875,9 +926,10 @@
   var ACT = {
     rec: function (b) { rec1(b); },
     mine: function (b) { var u = b.closest('.mic')._u; if (!u) return; tok++; clr(); try { au.pause(); } catch (e) {} if (myA) myA.pause(); myA = new Audio(u); myA.play().catch(function () { toast('播不出來，請再錄一次'); }); },
+    vplay: function (b) { var el = b.closest('.vid'), c = el._c; if (!c || !c.play) return; if (c.on) { c.pause(); return; } tok++; clr(); try { au.pause(); } catch (e) {} c.play(); if (E.vById[el.dataset.v].f) { setTimeout(function () { if (el._c === c && !c.on) toast('請點影片中間的播放鈕'); else if (el._c === c) saw(el.dataset.v, el); }, 1200); return; } saw(el.dataset.v, el); },
     vnext: function (b) { nextV(b.closest('.vid')); },
     shuf: function (b) { var v = pickV(b.dataset.k); if (v) openVideo(v, b.dataset.k); },
-    vfull: function (b) { var e = b.closest('.vid'), r = e.requestFullscreen || e.webkitRequestFullscreen; if (document.fullscreenElement === e) { document.exitFullscreen(); return; } if (e.classList.contains('big')) { e.classList.remove('big'); fitAll(); return; } var f = function () { e.classList.add('big'); }; if (!r) return f(); var p = r.call(e); if (p && p.catch) p.catch(f); },
+    vfull: function (b) { var e = b.closest('.vid'), r = e.requestFullscreen || e.webkitRequestFullscreen; if (document.fullscreenElement === e) { document.exitFullscreen(); return; } if (e.classList.contains('big')) { e.classList.remove('big'); fitAll(); return; } var f = function () { e.classList.add('big'); placeP(e); }; if (!r) return f(); var p = r.call(e); if (p && p.catch) p.catch(f); },
     wtab: function (b) { var d = b.closest('.wd'); d.dataset.t = b.dataset.k; d.querySelectorAll('.wtabs .chip').forEach(function (x) { x.classList.toggle('on', x === b); }); if (b.dataset.k === 't') trOpen(d); fitAll(); },
     trans: function (b) { var d = b.closest('.wd'), on = d.dataset.t !== 't'; d.dataset.t = on ? 't' : 'b'; d.querySelectorAll('.wtabs .chip').forEach(function (x) { x.classList.toggle('on', x.dataset.k === d.dataset.t); }); b.textContent = on ? '看字卡' : '翻譯'; if (on) trOpen(d); fitAll(); },
     trdir: function (b) { var x = b.closest('.tr'); x._rev = !x._rev; trDir(x); var c = x._c, q = x.querySelector('.trq'); if (c && c.tokens.length) q.value = x._rev ? trHan(x) : c.zh || x._zh || ''; trRun(x); },
