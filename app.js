@@ -212,7 +212,7 @@
     return Math.floor(w);
   }
   function mountV(slot, v) {
-    slot.innerHTML = '<div class="vid" data-v="' + v.id + '"><div class="vbar"><span>▶ ' + E.SER[v.k][0] + (v.s ? ' · ' + mmss(v.s) + ' 起' : '') + '</span><button data-act="vfull" title="影片全螢幕" aria-label="影片全螢幕">' + VI.full + '</button><a href="' + vLink(v) + '" target="_blank" rel="noopener" title="看原影片" aria-label="看原影片">' + VI.link + '</a></div><div class="vfr"></div></div>';
+    slot.innerHTML = '<div class="vid" style="--r:' + vRatio(v).toFixed(4) + '" data-v="' + v.id + '"><div class="vbar"><span>▶ ' + E.SER[v.k][0] + (v.s ? ' · ' + mmss(v.s) + ' 起' : '') + '</span><button data-act="vfull" title="影片全螢幕" aria-label="影片全螢幕">' + VI.full + '</button><a href="' + vLink(v) + '" target="_blank" rel="noopener" title="看原影片" aria-label="看原影片">' + VI.link + '</a></div><div class="vfr"></div></div>';
     var el = slot.firstChild, w = fitV(el);
     if (!v.f && (E.SER[v.k][3] || location.protocol === 'file:')) { /* 雙擊檔案開啟時沒有來源網址，YouTube 會回錯誤 153 */ el.querySelector('.vbar a').remove(); el.querySelector('.vbar button').outerHTML = '<a data-seen="' + v.id + '" href="' + vLink(v) + '" target="_blank" rel="noopener" title="看原影片" aria-label="看原影片">' + VI.link + '</a>'; el.querySelector('.vfr').innerHTML = '<a class="vgo" data-seen="' + v.id + '" href="' + vLink(v) + '" target="_blank" rel="noopener"><img alt="" src="https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg"><span>▶ 到 YouTube 看</span></a>'; return; }
     var f = document.createElement('iframe');
