@@ -100,7 +100,7 @@
 
   var TYPES = {
     hear: '聽音選詞', mean: '看詞選意思', pick: '看意思選詞', read: '選臺羅', type: '拼臺羅', cloze: '例句填空',
-    order: '聽句重組', listen: '聽句選意思', zsnd: '聽拼音', zfill: '補拼音', tone: '聽聲調', ini: '聽聲母', fin: '聽韻母', sandhi: '變調', rule: '台語規則', prov: '俗諺', vread: '新聞讀音', vmean: '新聞詞義', vnew: '新詞讀音', vcloze: '聽音補標題', vhear: '聽標題找詞', vfind: '看解說找詞', vchar: '看讀音選字', vmulti: '一字多音', vtone: '字的聲調'
+    order: '聽句重組', listen: '聽句選意思', zsnd: '聽拼音', zfill: '補拼音', tone: '聽聲調', ini: '聽聲母', fin: '聽韻母', sandhi: '變調', rule: '台語規則', prov: '俗諺', vread: '標題讀音', vmean: '標題詞義', vnew: '新詞讀音', vcloze: '聽音補標題', vhear: '聽標題找詞', vfind: '看解說找詞', vchar: '看讀音選字', vmulti: '一字多音', vtone: '字的聲調'
   };
   var IG = [['p', 'ph', 'b', 'm'], ['t', 'th', 'l', 'n'], ['k', 'kh', 'g', 'ng'], ['ts', 'tsh', 's', 'j']];
   var FG = [['an', 'ang', 'am', 'ann'], ['in', 'ing', 'im', 'inn'], ['at', 'ak', 'ap', 'ah'], ['it', 'ik', 'ip', 'ih'], ['ian', 'iang', 'iam', 'iann'],
@@ -269,7 +269,7 @@
           c.sort(); q.opts = c.map(function (t) { return { tone: t, f: p.finBare }; }); q.ans = c.indexOf(p.to); return q;
         case 'vread': case 'vmean':
           q = make(type === 'vread' ? 'read' : 'mean', x.w); q.type = type; q.key = type + ':' + x.id; q.v = x.v; q.at = x.at; q.head = null; q.zh = '';
-          q.ask = type === 'vread' ? '新聞標題裡，黃底的詞怎麼唸？' : '新聞標題裡，黃底的詞是什麼意思？'; return q;
+          q.ask = type === 'vread' ? '影片標題裡，黃底的詞怎麼唸？' : '影片標題裡，黃底的詞是什麼意思？'; return q;
         case 'vcloze': case 'vhear': case 'vfind':
           q.w = x.w; q.v = x.v; q.at = x.at; q.bl = type === 'vcloze'; q.plain = !q.bl; if (type !== 'vfind') q.audio = x.w.a; else q.zh = x.w.d;
           q.ask = { vcloze: '聽聲音，標題的空格是哪一個詞？', vhear: '聽到標題裡的哪一個詞？', vfind: '標題裡哪一個詞是這個意思？' }[type];
