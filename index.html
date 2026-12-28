@@ -515,6 +515,12 @@ a.mz{color:inherit;text-decoration:underline;text-decoration-color:var(--y);text
 .opt .tt{margin-left:.35em}
 .zt .tt{font-size:min(25cqw,31cqh)}.kj{display:flex;flex-direction:column;align-items:center}.zt .kj .hz{font-size:min(16cqw,20cqh)}.zt .kj .tl{font-size:min(11cqw,14cqh)}
 .tones .tt{font-size:clamp(30px,min(17cqw,8dvh),80px)}.tones .ta{width:min(36cqw,15dvh,150px);height:auto;aspect-ratio:1;justify-self:center;align-self:center;display:block}.tones .tc{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0}.tones .tc svg.ct{width:min(38cqw,20dvh);max-height:none}.tones .yy{border:2px solid var(--k);border-radius:99px;background:var(--k);color:#fff;font-size:clamp(14px,min(8.4cqw,3.6dvh),30px);line-height:1.25;padding:0 .7em;white-space:nowrap}.tones .yy.yg{background:var(--y);color:var(--k)}.tones .tl b{font-weight:900}
+/* v25：「從零」八個聲調共用同一組聲調卡，一屏八張，字與圖跟著卡片高度縮放 */
+.tones.zg{grid-auto-rows:minmax(0,1fr);gap:clamp(6px,1.2dvh,14px)}.tones.zg button{container-type:size;min-height:0;overflow:hidden;box-shadow:none;padding:min(8px,1.2dvh) 6px;grid-template-columns:auto auto;grid-template-rows:minmax(0,1fr) minmax(0,1fr);align-content:stretch;justify-content:space-evenly;gap:2cqh 4cqw}
+.tones.zg button>span:nth-of-type(1){line-height:1.2;font-size:min(8.6cqw,17cqh)}
+.tones.zg .tt{font-size:min(15cqw,30cqh)}.tones.zg .n{font-size:min(8.6cqw,17cqh);line-height:1.2}.tones.zg .tl{font-size:min(10cqw,18cqh);line-height:1.2}.tones.zg .ta{width:min(34cqw,46cqh)}.tones.zg .tc{gap:3cqh}.tones.zg .tc svg.ct{width:min(34cqw,36cqh);height:min(19cqw,20cqh)}.tones.zg .yy{font-size:min(8.4cqw,16cqh);border-width:1.5px}
+@media(max-width:1000px) and (orientation:portrait){.tones.zg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px) and (orientation:portrait){.run:has(.tones.zg)>.fb{display:grid;grid-template-columns:1fr auto;gap:6px 10px}.run:has(.tones.zg)>.fb .say2{grid-column:1/-1;font-size:clamp(13px,4vw,16px);line-height:1.4;text-align:center;text-wrap:balance}.run:has(.tones.zg)>.fb .btn.o{margin:0;justify-self:end}}
 /* v13：規則卡排整齊——多欄時各卡共用四條橫列：編號、標題、說明、例詞；例詞一行一個、等寬 */
 .rg:not(.r3){grid-auto-rows:auto;align-content:stretch;row-gap:0}.rg.r3{row-gap:10px}
 .rg:not(.r3)>.rc{display:grid;grid-row:span 4;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);row-gap:.5em;padding:.7em .6em;align-items:start;justify-items:center;margin-bottom:var(--rg,0px)}

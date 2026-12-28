@@ -89,7 +89,9 @@
   function coda(t, f) { return (+t === 4 || +t === 8) && /[ptk]$/.test(f || '') ? f.slice(-1) : ''; } /* 入聲字尾 p、t、k：示範音和標音跟著字尾走 */
   function tnA(t, f) { var k = +t === 6 ? 2 : t, v = window.TJTONE || {}, c = coda(t, f); if (c && v[k + c]) k += c; return v[k] ? 'tn:' + k : +t === 6 ? '4329' : C.TONE[t] && C.TONE[t][4] ? String(C.TONE[t][4]) : ''; }
   function tt(t, f) { var c = coda(t, f); return TV[t] ? '<b class="tt">' + (c ? TV[t].slice(0, -1) + c : TV[t]) + '</b>' : ''; }
-  function url(a) { a = String(a); return a.indexOf('tn:') === 0 ? 'audio/tone/' + a.slice(3) + '.mp3?v=' + window.TJTONE[a.slice(3)] : a.indexOf('my:') === 0 ? MY + a.slice(3) + '.mp3' : /^\d+$/.test(a) ? BASE + 'subak/' + Math.floor(a / 1000) + '/' + a + '.mp3' : BASE + a + '.mp3'; }
+  /* 錄音代號：tn: 自錄聲調、my: 自錄聲母韻母、數字＝辭典詞目、數字/數字＝辭典例句（翻譯系統給的格式） */
+  function url(a) { a = String(a); return a.indexOf('tn:') === 0 ? 'audio/tone/' + a.slice(3) + '.mp3?v=' + window.TJTONE[a.slice(3)] : a.indexOf('my:') === 0 ? MY + a.slice(3) + '.mp3' : /^\d+\/\d+$/.test(a) ? BASE + 'leku/' + a + '.mp3' : /^\d+$/.test(a) ? BASE + 'subak/' + Math.floor(a / 1000) + '/' + a + '.mp3' : BASE + a + '.mp3'; }
+  function noSnd() { toast(navigator.onLine === false ? '沒有網路，連上後再點一次' : '這段錄音暫時播不出來，請再點一次'); }
   function clr() { if (window.MdSnd) window.MdSnd.stop(); /* 組合音另有播放器，換音或關字卡時要一起停 */ if (cur) cur.classList.remove('load', 'playing'); cur = null; }
   function seq(L) { var i = 0; (function nx() { if (i < L.length) { var x = L[i++]; play(x.dataset.play, x, nx); } })(); } // 依序播：每塊播完才播下一塊
   function sylSeq(b) { seq([].slice.call(b.closest('.sy').querySelectorAll('.pi[data-play],.pf[data-play]')).concat(b)); } // 字卡喇叭：聲母→韻母→整個音節接著播
@@ -98,16 +100,18 @@
     cur = el || null; if (cur) { cur.classList.remove('err'); cur.classList.add('load'); }
     if (String(a).indexOf('tl:') === 0) return holo(a.slice(3), my);
     au.src = url(a); au.playbackRate = au.defaultPlaybackRate = st.opt.slow ? 0.72 : 1; if ('preservesPitch' in au) au.preservesPitch = true;
-    var fail = function (e) { if (my !== tok || e && e.name === 'AbortError') return; var c = cur; clr(); if (e && e.name === 'NotAllowedError') { if (c) toast('點一下喇叭就會播放'); return; } if (c) c.classList.add('err'); toast('播不出來，請檢查網路後再點一次'); };
+    var fail = function (e) { if (my !== tok || e && e.name === 'AbortError') return; var c = cur; clr(); if (e && e.name === 'NotAllowedError') { if (c) toast('點一下喇叭就會播放'); return; } if (c) c.classList.add('err'); noSnd(); };
     au.onplaying = function () { if (my === tok && cur) { cur.classList.remove('load'); cur.classList.add('playing'); } };
     au.onended = function () { if (my !== tok) return; clr(); if (cb) setTimeout(function () { if (my === tok) cb(); }, 140); }; au.onerror = function () { fail(); };
     var p = au.play(); if (p && p.catch) p.catch(fail);
   }
+  /* 組合音要每個字都有錄音才播；少一個字（竺、姜、莫…）就說明，不要沒聲音或漏唸 */
+  function whole(tl) { var w = console.warn, ok = true, L; console.warn = function (m) { if (/查無錄音/.test(m)) ok = false; else w.apply(console, arguments); }; try { L = window.MdSnd.resolve(tl); } finally { console.warn = w; } return ok && L.length > 0; } // snd-plus 缺音節時只用 console.warn 通知
   /* 辭典沒有錄到的詞：用 snd-plus（整詞錄音優先，查無才組合音節），用到才載入 */
   var sp = null;
   function holo(tl, my) {
     if (!sp) sp = new Promise(function (ok, no) { var s = document.createElement('script'); s.src = 'https://cyril-mingdao.github.io/taigi-class-games/assets/snd-plus.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
-    sp.then(function () { if (my !== tok) return; var c = cur; clr(); window.holo(c, tl); }, function () { sp = null; if (my !== tok) return; var c = cur; clr(); if (c) c.classList.add('err'); toast('播不出來，請檢查網路後再點一次'); });
+    sp.then(function () { if (my !== tok) return; var c = cur; clr(); if (!whole(tl)) { toast('辭典沒有這個音的錄音，請照臺羅拼讀'); return; } window.holo(c, tl); }, function () { sp = null; if (my !== tok) return; var c = cur; clr(); if (c) c.classList.add('err'); noSnd(); });
   }
   function spk(a, cls) { return '<button class="spk ' + (cls || '') + '" data-play="' + esc(a) + '" aria-label="播放發音">' + I.spk + '</button>'; }
 
@@ -855,9 +859,13 @@
     g.style.fontSize = ''; if (getComputedStyle(g).getPropertyValue('--fx').trim() !== '1') return; var L = [].slice.call(g.children), lo = 9, hi = 46, i, m;
     function bad() { return over(g) || L.some(function (c) { return over(c) || [].some.call(c.querySelectorAll('.nw,.re button'), function (e) { return e.offsetLeft < 4 || e.offsetLeft + e.offsetWidth > c.clientWidth - 4; }); }); }
     for (i = 0; i < 9; i++) { m = (lo + hi) / 2; g.style.fontSize = m + 'px'; if (bad()) hi = m; else lo = m; } g.style.fontSize = lo + 'px'; }); }
+  /* 八個聲調卡：「從零」八個聲調和「發音→聲調」共用這一份，要改標示只改這裡 */
+  function toneCards(c) {
+    return '<div class="tones ' + c + '">' + [1, 2, 3, 4, 5, 6, 7, 8].map(function (t) { var x = t === 6 ? [C.TONE[2][0], 0, '狗', 'káu', 4329] : C.TONE[t]; return '<button data-play="' + tnA(t) + '">' + tt(t) + '<span><span class="n">第 ' + t + ' 調 ' + x[0] + '</span><br><span class="tl"><b>' + x[2] + '</b> ' + x[3] + '</span></span><img class="ta" src="img/tone/' + t + '.webp" width="320" height="320" alt="' + x[2] + '"><span class="tc">' + contour(t === 6 ? 2 : t) + '<b class="yy' + (t > 4 ? ' yg' : '') + '">' + (t > 4 ? '陽' : '陰') + '平上去入'[(t - 1) % 4] + '</b></span></button>'; }).join('') + '</div>';
+  }
   function zcard(it) {
     var l = it.card, c = l.s[it.at], h;
-    if (l.k === 'tone') h = '<div class="zg n8">' + [1, 2, 3, 4, 5, 6, 7, 8].map(function (t) { var x = t === 6 ? ['同第 2 調', 0, '狗', 'káu', 4329] : C.TONE[t]; return '<button class="zc zt" data-play="' + tnA(t) + '"><span class="zi">' + tt(t) + '<span class="kj"><b class="hz">' + x[2] + '</b><span class="tl">' + x[3] + '</span></span></span><span class="zn">第 ' + t + ' 調 ' + x[0] + contour(t === 6 ? 2 : t) + '</span></button>'; }).join('') + '</div>';
+    if (l.k === 'tone') h = toneCards('zg n8');
     else if (l.k === 'sandhi') h = '<div class="zg zr"><div class="card">' + sdaBox() + '</div><div class="rg r3">' + SR3 + '</div></div>';
     else if (l.k === 'rule') h = ruleGrid(it.at * 5, it.at * 5 + 5);
     else h = '<div class="zg n' + c.length + '">' + c.map(function (x) {
@@ -866,17 +874,19 @@
   }
 
   /* ---------- 發音 ---------- */
-  var HOW = { p: 'ㄅ', ph: 'ㄆ', b: '濁音，華語沒有；雙唇閉住就出聲', m: 'ㄇ', t: 'ㄉ', th: 'ㄊ', n: 'ㄋ', l: 'ㄌ', k: 'ㄍ', kh: 'ㄎ', g: '濁音，華語沒有；舌根抵住就出聲', ng: '鼻音，像「ㄤ」收尾的聲音放到字頭', h: 'ㄏ', ts: 'ㄗ；接 i 時像ㄐ', tsh: 'ㄘ；接 i 時像ㄑ', s: 'ㄙ；接 i 時像ㄒ', j: '濁音；許多地方唸成 l' };
+  /* 注音對照只有一份：E.Z.I、E.Z.F（zero.js），「從零」圖卡、「發音」、字卡都用它；這裡只補充怎麼唸 */
+  var INI = 'p ph b m t th n l k kh g ng h ts tsh s j'.split(' '), HOW = { b: '華語沒有；雙唇閉住就出聲', g: '華語沒有；舌根抵住就出聲', ng: '像「ㄤ」收尾的聲音放到字頭', ts: '接 i 時像ㄐ', tsh: '接 i 時像ㄑ', s: '接 i 時像ㄒ', j: '許多地方唸成 l' };
   var FIN = [['單母音', 'a i u e o oo'], ['複母音', 'ai au ia io iu ua ue ui iau uai'], ['鼻音收尾', 'am im iam an in un ian uan ang ing ong iang iong m ng'], ['鼻化韻（氣從鼻子出來）', 'ann inn enn ainn iann iunn iaunn uann uainn'], ['入聲（短促，收 p t k h）', 'ap ip iap at it ut iat uat ak ik ok iok ah ih eh oh uh iah ioh uah ueh']];
-  var FH = { a: 'ㄚ', i: 'ㄧ', u: 'ㄨ', e: 'ㄝ', o: '嘴型較扁，近ㄜ', oo: 'ㄛ，嘴巴較圓', ai: 'ㄞ', au: 'ㄠ', ia: 'ㄧㄚ', iu: 'ㄧㄨ', ua: 'ㄨㄚ', ue: 'ㄨㄝ', ui: 'ㄨㄧ', iau: 'ㄧㄠ', uai: 'ㄨㄞ', an: 'ㄢ', in: 'ㄧㄣ', un: 'ㄨㄣ', uan: 'ㄨㄢ', ang: 'ㄤ', ing: 'ㄧㄥ', ong: 'ㄛㄥ', iong: 'ㄧㄛㄥ', iang: 'ㄧㄤ', am: 'ㄚ 之後閉嘴', im: 'ㄧ 之後閉嘴', iam: 'ㄧㄚ 之後閉嘴' };
+  var FH = { o: '，嘴型較扁', oo: '，嘴巴較圓', am: ' 之後閉嘴', im: ' 之後閉嘴', iam: ' 之後閉嘴', m: '，閉著嘴出鼻音', ng: '，像「黃」n̂g，舌根出鼻音' };
+  function finHow(k) { return E.Z.F[k] + (FH[k] || (/nn$/.test(k) ? ' 唸進鼻子裡' : /[ptkh]$/.test(k) ? ' 唸到一半就' + { p: '閉嘴', t: '用舌尖擋住', k: '用舌根擋住', h: '收在喉嚨' }[k.slice(-1)] : '')); }
   function exw(f) { var o = []; E.W.some(function (w) { if (!w.light && w.n <= 2) { var p = C.parse(w.t.split('-')[0]); if (f(p) && !o.some(function (x) { return x.h[0] === w.h[0]; })) o.push(w); } return o.length >= 3; }); return o; }
   function sndCard(s, how, L, my) { return '<div class="snd">' + (my ? '<button class="big" data-play="my:' + my + '" aria-label="聽 ' + s + '">' + s + '</button>' : '<span class="big">' + s + '</span>') + '<span class="how">' + how + '</span><span class="exs">' + L.map(function (w) { return '<button data-play="' + w.a + '">' + esc(w.h) + ' <span class="tl">' + esc(w.t) + '</span></button>'; }).join('') + '</span></div>'; }
   V.sound = function (s) {
     s = s || 'tone'; var h = '<div class="page' + (s === 'fin' ? '' : ' fl') + '">' + lvCard(1) + '<div class="chips">' + [['tone', '聲調'], ['ini', '聲母'], ['fin', '韻母'], ['sandhi', '變調'], ['rule', '規則']].map(function (x) { return '<button class="chip ' + (x[0] === s ? 'on' : '') + '" data-go="sound" data-sub="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '<button class="btn" style="margin-left:auto" data-act="drill" data-t="' + s + '">練' + { tone: '聽聲調', ini: '聽聲母', fin: '聽韻母', sandhi: '變調', rule: '規則' }[s] + '</button></div>';
     if (s === 'rule') h += ruleGrid(0, 10);
-    if (s === 'tone') h += '<div class="tones">' + [1, 2, 3, 4, 5, 6, 7, 8].map(function (t) { var x = t === 6 ? [C.TONE[2][0], 0, '狗', 'káu', 4329] : C.TONE[t]; return '<button data-play="' + tnA(t) + '">' + tt(t) + '<span><span class="n">第 ' + t + ' 調 ' + x[0] + '</span><br><span class="tl"><b>' + x[2] + '</b> ' + x[3] + '</span></span><img class="ta" src="img/tone/' + t + '.webp" width="320" height="320" alt="' + x[2] + '"><span class="tc">' + contour(t === 6 ? 2 : t) + '<b class="yy' + (t > 4 ? ' yg' : '') + '">' + (t > 4 ? '陽' : '陰') + '平上去入'[(t - 1) % 4] + '</b></span></button>'; }).join('') + '</div><p style="font-size:18px;line-height:1.7;color:#444">口訣：獅、虎、豹、鱉、猴、狗、象、鹿。<br>聲調分平、上、去、入，各有陰陽：第 1～4 調是陰，第 5～8 調是陽。第 6 調和第 2 調相同；第 4、8 調短促，<span class="nw">字尾有 p、t、k、h。</span></p>';
-    if (s === 'ini') h += '<div class="sounds">' + Object.keys(HOW).map(function (k) { return sndCard(k, HOW[k], exw(function (p) { return p.ini === k; }), 'initial/' + k); }).join('') + sndCard('－', '沒有聲母，直接從韻母開始', exw(function (p) { return !p.ini; })) + '</div>';
-    if (s === 'fin') h += FIN.map(function (g) { return '<h2 class="sec">' + g[0] + '</h2><div class="sounds">' + g[1].split(' ').map(function (k) { var L = exw(function (p) { return p.finBare === k; }); if (!L.length) return ''; return sndCard(k, FH[k] || (/nn$/.test(k) ? '把 ' + k.slice(0, -2) + ' 唸進鼻子裡' : /[ptkh]$/.test(k) ? k.slice(0, -1) + ' 唸到一半就' + { p: '閉嘴', t: '用舌尖擋住', k: '用舌根擋住', h: '收在喉嚨' }[k.slice(-1)] : k === 'ng' ? '像「黃」n̂g，舌根出鼻音' : k === 'm' ? '閉著嘴出鼻音' : k === 'ian' ? '像ㄧㄢ' : ''), L, 'final/' + k); }).join('') + '</div>'; }).join('');
+    if (s === 'tone') h += toneCards('') + '<p style="font-size:18px;line-height:1.7;color:#444">口訣：獅、虎、豹、鱉、猴、狗、象、鹿。<br>聲調分平、上、去、入，各有陰陽：第 1～4 調是陰，第 5～8 調是陽。第 6 調和第 2 調相同；第 4、8 調短促，<span class="nw">字尾有 p、t、k、h。</span></p>';
+    if (s === 'ini') h += '<div class="sounds">' + INI.map(function (k) { return sndCard(k, E.Z.I[k] + (HOW[k] ? '；' + HOW[k] : ''), exw(function (p) { return p.ini === k; }), 'initial/' + k); }).join('') + sndCard('－', '沒有聲母，直接從韻母開始', exw(function (p) { return !p.ini; })) + '</div>';
+    if (s === 'fin') h += FIN.map(function (g) { return '<h2 class="sec">' + g[0] + '</h2><div class="sounds">' + g[1].split(' ').map(function (k) { var L = exw(function (p) { return p.finBare === k; }); if (!L.length) return ''; return sndCard(k, finHow(k), L, 'final/' + k); }).join('') + '</div>'; }).join('');
     if (s === 'sandhi') h += '<div class="srow"><div class="card">' + sdaBox() + '</div><div class="rg r3">' + SR3 + '</div></div><h2 class="sec">同一個字，聽兩次</h2><div class="slist">' + E.pool.sandhi.filter(function (w) { return E.single[Array.from(w.h)[0] + '|' + C.sylls(w.t)[0].s]; }).slice(0, 30).map(function (w) { var p = C.sandhi(w.t, w.h, 'ok').list[0], c = Array.from(w.h)[0]; return '<div class="it" style="flex-direction:column"><div class="pair"><button data-play="' + E.single[c + '|' + p.s] + '">' + c + ' <span class="tl">' + esc(p.s) + '</span></button><button data-play="' + w.a + '">' + esc(w.h) + ' <span class="tl">' + esc(w.t) + '</span></button></div><p style="margin:0">「' + c + '」第 ' + p.tone + ' 調 → 第 ' + p.to + ' 調</p></div>'; }).join('') + '</div><p style="color:#444;line-height:1.6">第 5 調在偏泉腔地區變第 3 調，本站採偏漳腔的第 7 調。「地動」這類「主角＋動作」的詞，前字不變調。</p>';
     main.innerHTML = h + '</div>'; fitRg();
   };
