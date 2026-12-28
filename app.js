@@ -189,7 +189,7 @@
       '<div class="acts"><button class="btn" data-go="zero"' + (zn ? ' data-sub="' + zn + '">上第 ' + zn + ' 課' : '>複習 15 課') + '</button><button class="btn' + (zn ? ' w' : '') + '" data-go="learn">開始今日學習</button><button class="btn w" data-go="review">複習 ' + d + '</button><button class="btn w" data-go="mine">錯題 ' + Object.keys(st.wrong).length + '</button></div>' +
       '<div class="st4"><div><b>' + streak() + '</b><span>連續天數</span></div><div><b>' + n(today().xp) + '</b><span>今日 XP</span></div><div><b>' + n(today().q) + '</b><span>今日題數</span></div><div><b>' + n(L) + '</b><span>學過的詞</span></div></div></div></section>' +
       '<section class="today"><div class="card say"><div class="row">' + spk(s.a) + '<h2 class="nw">今日一句</h2>' + favBtn(s.id) + '</div><div class="mid">' + sent(s.g) + '<p class="zh">' + esc(s.z) + '</p></div></div>' + (tv ? vCard(tv, '今日影片').replace('class="vc"', 'class="vc tdv"') : '') + '</section>' +
-      '<form class="find" id="find"><h2>🔎 查台語詞</h2><input id="fq" type="search" autocomplete="off" enterkeyhint="search" aria-label="查詞：華語、台語漢字或臺羅" placeholder="華語、漢字或臺羅"><button class="btn">查詞</button></form><div id="fr"></div>' +
+      '<form class="find" id="find"><h2>🔎 查台語詞</h2><div class="fl2" role="group" aria-label="輸入的語言"><button type="button" class="chip on" data-act="flang" data-k="t" aria-pressed="true">台語</button><button type="button" class="chip" data-act="flang" data-k="z" aria-pressed="false">華語</button></div><input id="fq" type="search" maxlength="40" autocomplete="off" enterkeyhint="search" aria-label="輸入台語漢字或臺羅" placeholder="台語漢字或臺羅"><button class="btn">查詞</button></form><div id="fr"></div>' +
       '<h2 class="sec">從零開始，15 課</h2>' + zGrid() +
       '<button class="rgo" data-go="sound" data-sub="rule"><b>台語十大規則</b><span>先懂規則，發音就不會錯</span></button><div class="row vhm"><h2 class="sec">看影片學台語</h2><div class="vbt">' + favBn() + shufBn('all') + '</div></div><section class="prac vs">' + Object.keys(E.SER).map(function (k) { return '<button data-go="video" data-sub="' + k + '"><span class="ic2">🎬</span><b>' + E.SER[k][0] + '</b><span style="word-break:keep-all">' + E.SER[k][1].replace('主播', '主播<wbr>').replace('台語台南', '台語台<wbr>南') + '</span><small><i>' + n(E.V.filter(function (v) { return v.k === k; }).length) + ' 支</i></small></button>'; }).join('') + '</section>' +
       '<h2 class="sec">練習入口</h2><section class="prac">' + Object.keys(E.pool).map(function (t) { return '<button data-act="drill" data-t="' + t + '"><span class="ic2">' + ic[t] + '</span><b>' + C.TYPES[t] + '</b><small><i>' + n(did(t)) + ' / ' + n(E.pool[t].length) + '</i></small></button>'; }).join('') + '</section>' +
@@ -357,12 +357,38 @@
       if (!toned) { D.filter(function (x) { return x.b === b; }).sort(function (a, c) { return rk(a) - rk(c); }).forEach(add); if (b.length > 2) D.filter(function (x) { return x.b.indexOf(b) === 0; }).sort(function (a, c) { return a.b.length - c.b.length; }).forEach(add); }
       return out;
     }
-    (window.TJD.Z[q] || []).forEach(function (h) { (D.by[h] || []).slice(0, 1).forEach(add); });
-    (D.by[q] || []).forEach(add);
-    D.filter(function (x) { return x.d === q + '。' || x.d.split(/[。、，]/).indexOf(q) >= 0; }).sort(function (a, c) { return rk(a) - rk(c) || a.d.length - c.d.length; }).forEach(add);
-    D.filter(function (x) { return x.h.indexOf(q) >= 0; }).sort(function (a, c) { return a.h.length - c.h.length; }).forEach(add);
-    if (q.length > 1) D.filter(function (x) { return x.d.indexOf(q) >= 0; }).sort(function (a, c) { return a.d.length - c.d.length; }).forEach(add);
+    (D.by[q] || []).forEach(add); D.filter(function (x) { return x.h.indexOf(q) >= 0; }).sort(function (a, c) { return a.h.length - c.h.length; }).forEach(add);
     return out;
+  }
+  /* 華語查詢（v26）：先用台語翻譯系統翻成台語，再列出譯文裡每個詞和其他講法的詞條，最後補辭典解說相符的詞 */
+  function findZ(q, x) {
+    var out = [], got = {}, add = function (w) { if (!got[w.id] && out.length < 60) { got[w.id] = 1; out.push(w); } }, rk = function (w) { return E.byId[w.id] ? 0 : 1; };
+    var c = x && x._c, L = c ? (x._mem && c.memory ? window.TaigiMT.reverse(c.memory[1]).tokens : c.tokens).filter(function (t) { return !t.raw && t.tg; }) : [];
+    L.forEach(function (t) { var P = D.by[t.tg] || [], tl = C.norm(t.tl || ''); P.filter(function (w) { return w.nt === tl; }).concat(P).slice(0, L.length > 1 ? 1 : 9).forEach(add); });
+    if (L.length < 2) {
+      if (L[0]) (L[0].alts || []).forEach(function (a) { if (a.src !== 'i' && a.tg !== q) (D.by[a.tg] || []).slice(0, 1).forEach(add); });
+      (window.TJD.Z[q] || []).forEach(function (h) { (D.by[h] || []).slice(0, 1).forEach(add); });
+      D.filter(function (w) { return w.d === q + '。' || w.d.split(/[。、，]/).indexOf(q) >= 0; }).sort(function (a, b) { return rk(a) - rk(b) || a.d.length - b.d.length; }).forEach(add);
+      if (q.length > 1) D.filter(function (w) { return w.d.indexOf(q) >= 0; }).sort(function (a, b) { return a.d.length - b.d.length; }).forEach(add);
+    }
+    return out;
+  }
+  function fLang(k) { var z = k === 'z', q = $('fq'); document.querySelectorAll('[data-act=flang]').forEach(function (b) { var on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); q.placeholder = z ? '輸入華語，翻成台語' : '台語漢字或臺羅'; q.setAttribute('aria-label', z ? '輸入華語' : '輸入台語漢字或臺羅'); $('find').dataset.k = k; }
+  function fList(L) { return '<div class="list">' + L.map(function (x) { return item(x); }).join('') + '</div>'; }
+  function runFind() {
+    var q = $('fq').value.trim(), fr = $('fr'), z = $('find').dataset.k === 'z' && /[\u3400-\u9fff]/.test(q), my = runFind.n = (runFind.n || 0) + 1; if (!q) { fr.innerHTML = ''; $('fq').focus(); return; }
+    var xp = function (L) { if (L.length && runFind.x !== q) { runFind.x = q; gain(3, 'q' + L[0].id, 10); } };
+    fr.innerHTML = '<div class="empty">' + (z ? '翻譯並查詢中…' : '查詢中…') + '</div>';
+    dict().then(function () {
+      if (my !== runFind.n || !fr.isConnected) return; var L;
+      if (!z) { L = find(q); xp(L); fr.innerHTML = L.length ? fList(L) : '<div class="empty">查不到台語「' + esc(q) + '」。' + (/[\u3400-\u9fff]/.test(q) ? '<br><button type="button" class="btn" data-act="fz">改用華語查</button>' : '換個拼法再試。') + '</div>'; return; }
+      var put = function (x) { var L = findZ(q, x), e = fr.querySelector('.frl'); if (!e) return; xp(L); e.innerHTML = L.length ? '<h2 class="sec">' + (x ? '相關的台語詞' : '翻譯載不到，先列出辭典裡的詞') + '</h2>' + fList(L) : x ? '' : '<div class="empty">翻譯詞庫載入失敗，請檢查網路後再查一次。</div>'; };
+      trLoad().then(function () {
+        if (my !== runFind.n || !fr.isConnected) return;
+        fr.innerHTML = '<h2 class="sec">台語翻譯</h2><div class="tr"><textarea class="trq" hidden></textarea><div class="tro"></div></div><div class="frl"></div>';
+        var x = fr.querySelector('.tr'); x._cb = put; x.querySelector('.trq').value = q; trRun(x);
+      }, function () { if (my !== runFind.n || !fr.isConnected) return; fr.innerHTML = '<div class="frl"></div>'; put(null); });
+    }, function () { if (my === runFind.n) fr.innerHTML = '<div class="empty">詞庫載入失敗，請檢查網路後再查一次。</div>'; });
   }
   function item(x, bx) { return '<div class="it">' + spk(x.a || 'tl:' + x.t, 'sm') + '<button class="m" data-word="' + x.id + '"><b>' + esc(x.h) + '</b><span class="tl">' + esc(x.t) + '</span><span class="z">' + esc(x.d ? (x.d.length > 46 ? x.d.slice(0, 45) + '…' : x.d) : '與華語同詞') + '</span></button>' + (bx || '') + '</div>'; }
 
@@ -485,7 +511,7 @@
     if (t) { var al = mem ? [] : (t.alts || []).map(function (a, k) { return [a, k]; }).filter(function (a) { return a[0].tg; }).slice(0, 6); s += '<div class="trc"><b>' + esc(t.tg) + '</b><button type="button" class="chip on" data-pen="' + esc(t.tg + '|' + P[x._i].replace(/^-+/, '')) + '">看詞卡</button><a class="chip" href="' + moe(t.tg, P[x._i]) + '" target="_blank" rel="noopener">查辭典</a>' + (al.length > 1 ? '<span>換講法</span>' + al.map(function (a) { return '<button type="button" class="chip' + (a[0].tg === t.tg ? ' cu' : '') + '" data-act="trset" data-k="' + a[1] + '">' + esc(a[0].tg) + (a[0].src === 'i' ? '<small>網友</small>' : '') + '</button>'; }).join('') : '') + '</div>'; }
     s += '<div class="trb2"><button type="button" class="chip on" data-act="trsay">▶ 逐詞錄音</button><button type="button" class="chip" data-act="trit" data-u="' + esc(url) + '">▶ 整句合成音</button><a class="chip" href="' + esc(url) + '" rel="noopener" title="下載整句語音 MP3（意傳科技）">下載語音</a><button type="button" class="chip" data-act="trcopy" data-k="h">複製漢字</button><button type="button" class="chip" data-act="trcopy" data-k="t">複製臺羅</button><button type="button" class="chip" data-act="trnum">' + (trNum ? '改調符' : '改數字調') + '</button>' + (c.memory ? '<button type="button" class="chip" data-act="trmem">' + (mem ? '改逐詞翻譯' : '改辭典例句') + '</button>' : '') + '</div>';
     if (!t) { var ex = T.examples(L.filter(function (k) { return !k.raw && k.tg; }).map(function (k) { return k.tg; }).sort(function (a, b) { return b.length - a.length; }), 2, 1).filter(function (r) { return r[1] !== trHan(x) && r[1].length <= 24; })[0]; if (ex) s += '<div class="ex tre">' + (ex[3] ? spk(ex[3], 'sm') : '') + '<div><div class="h">' + esc(ex[1]) + '</div><div class="tl">' + esc(trT(ex[2] || T.romanize(ex[1]))) + '</div><p>' + esc(ex[0]) + '</p></div></div>'; }
-    o.innerHTML = s + '<p class="trw">' + (mem ? '<b>這句是教育部辭典例句。</b>' : '機器翻譯不會百分之百正確，') + (mem ? '' : '<b>請校對後再使用。</b>') + '<b>點詞聽發音，還能看詞卡、換講法。</b></p>'; fitAll();
+    o.innerHTML = s + '<p class="trw">' + (mem ? '<b>這句是教育部辭典例句。</b>' : '機器翻譯不會百分之百正確，') + (mem ? '' : '<b>請校對後再使用。</b>') + '<b>點詞聽發音，還能看詞卡、換講法。</b></p>'; if (x._cb) x._cb(x); fitAll();
   }
   function trWord(x) { // 點翻譯句裡的詞：先播教育部整詞錄音，查無才用 snd-plus 組合
     var b = x.querySelector('.trs .gw.on'); if (!b) return; var h = b.firstChild.nodeValue, i = +b.dataset.i, c = x._c, mem = x._mem && c.memory, L = mem ? window.TaigiMT.reverse(c.memory[1]).tokens : c.tokens, P = trSplit(L, trTl(x)), t = String(P ? P[i] : L[i].tl).trim().replace(/^-+/, ''), lo = t.toLowerCase(), eq = function (w) { return w.t.toLowerCase() === lo && w.a; };
@@ -947,6 +973,7 @@
     trpick: function (b) { var x = b.closest('.tr'); x._i = +b.dataset.i; trDraw(x); trWord(x); },
     trset: function (b) { var x = b.closest('.tr'), c = x._c, k = c.tokens[x._i], a = k.alts[+b.dataset.k]; k.tg = a.tg; k.src = a.src; var z = c.zh; x._c = window.TaigiMT.finish(c.tokens, c.memory); x._c.zh = z; x._mem = false; trDraw(x); trWord(x); },
     trmem: function (b) { var x = b.closest('.tr'); x._mem = !x._mem; x._i = -1; trDraw(x); },
+    flang: function (b) { fLang(b.dataset.k); if ($('fq').value.trim()) runFind(); else $('fq').focus(); }, fz: function () { fLang('z'); runFind(); },
     trnum: function (b) { trNum = !trNum; document.querySelectorAll('.tr').forEach(function (x) { if (x._c) trDraw(x); }); },
     trcopy: function (b) { var x = b.closest('.tr'); trCopy(b.dataset.k === 'h' ? trHan(x) : trT(trTl(x))); },
     trsay: function (b) { play('tl:' + trTl(b.closest('.tr')), b); },
@@ -985,7 +1012,7 @@
     e.preventDefault(); if (e.target.className === 'trf') { var tx = e.target.closest('.tr'); tx._used = true; document.activeElement.blur(); trRun(tx); return; }
     if (e.target.id === 'typ') { var v = $('ti').value; if (run && !run.done && v.trim()) { $('ti').readOnly = true; var ok = run.q.accept.indexOf(C.norm(v)) >= 0; $('ti').style.background = ok ? '#c9f2d9' : '#ffd6d2'; settle(ok); } }
     if (e.target.id === 'vfind') { V.video.q = $('vq').value.trim(); V.video(VK); }
-    if (e.target.id === 'find') { var q = $('fq').value; $('fr').innerHTML = '<div class="empty">查詢中…</div>'; dict().then(function () { var L = find(q); if (L.length) gain(3, 'q' + L[0].id, 10); $('fr').innerHTML = L.length ? '<div class="list">' + L.map(function (x) { return item(x); }).join('') + '</div>' : '<div class="empty">查不到「' + esc(q) + '」，換個說法再試。</div>'; }, function () { $('fr').innerHTML = '<div class="empty">詞庫載入失敗，請檢查網路後再查一次。</div>'; }); }
+    if (e.target.id === 'find') runFind();
   });
   document.addEventListener('input', function (e) { if (e.target.id !== 'ti' || e.isComposing) return; var el = e.target, v = el.value; if (!/[A-Za-z][1-9]/.test(v)) return; var c = el.selectionStart, a = C.num2mark(v.slice(0, c)), b = C.num2mark(v.slice(c)); if (a + b !== v) { el.value = a + b; el.setSelectionRange(a.length, a.length); } });
   document.addEventListener('change', function (e) { if (e.target.id !== 'impf' || !e.target.files[0]) return; e.target.files[0].text().then(function (t) { var o = JSON.parse(t); if (!o || typeof o.xp !== 'number' || typeof o.w !== 'object') throw 0; st = merge(o); save(); go('mine'); toast('進度已匯入'); }).catch(function () { toast('這不是練出台語好工夫的進度檔'); }); });
