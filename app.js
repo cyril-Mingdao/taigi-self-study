@@ -83,14 +83,14 @@
   /* ---------- 播音 ---------- */
   var au = new Audio(), cur = null, tok = 0; au.preload = 'auto';
   var BASE = 'https://sutian.moe.edu.tw/media/senn/mp3/imtong/';
-  var MY = 'https://cyril-mingdao.github.io/spell/audio/'; // 詹老師自錄的 17 個聲母、76 個韻母
+  var MY = 'https://cyril-mingdao.github.io/spell/audio/'; // 詹老師自錄的 17 個聲母、76 個韻母（網址尾的 v 跟 spell 版號，換錄音就要改）
   /* 聲調示範：老師自錄的 a、á、à、ah、â、ā、a̍h（tone.js 記哪幾調錄好了）；還沒錄的先用口訣字 */
   var TV = { 1: 'a', 2: 'á', 3: 'à', 4: 'ah', 5: 'â', 6: 'á', 7: 'ā', 8: 'a̍h' };
   function coda(t, f) { return (+t === 4 || +t === 8) && /[ptk]$/.test(f || '') ? f.slice(-1) : ''; } /* 入聲字尾 p、t、k：示範音和標音跟著字尾走 */
   function tnA(t, f) { var k = +t === 6 ? 2 : t, v = window.TJTONE || {}, c = coda(t, f); if (c && v[k + c]) k += c; return v[k] ? 'tn:' + k : +t === 6 ? '4329' : C.TONE[t] && C.TONE[t][4] ? String(C.TONE[t][4]) : ''; }
   function tt(t, f) { var c = coda(t, f); return TV[t] ? '<b class="tt">' + (c ? TV[t].slice(0, -1) + c : TV[t]) + '</b>' : ''; }
   /* 錄音代號：tn: 自錄聲調、my: 自錄聲母韻母、數字＝辭典詞目、數字/數字＝辭典例句（翻譯系統給的格式） */
-  function url(a) { a = String(a); return a.indexOf('tn:') === 0 ? 'audio/tone/' + a.slice(3) + '.mp3?v=' + window.TJTONE[a.slice(3)] : a.indexOf('my:') === 0 ? MY + a.slice(3) + '.mp3' : /^\d+\/\d+$/.test(a) ? BASE + 'leku/' + a + '.mp3' : /^\d+$/.test(a) ? BASE + 'subak/' + Math.floor(a / 1000) + '/' + a + '.mp3' : BASE + a + '.mp3'; }
+  function url(a) { a = String(a); return a.indexOf('tn:') === 0 ? 'audio/tone/' + a.slice(3) + '.mp3?v=' + window.TJTONE[a.slice(3)] : a.indexOf('my:') === 0 ? MY + a.slice(3) + '.mp3?v=12' : /^\d+\/\d+$/.test(a) ? BASE + 'leku/' + a + '.mp3' : /^\d+$/.test(a) ? BASE + 'subak/' + Math.floor(a / 1000) + '/' + a + '.mp3' : BASE + a + '.mp3'; }
   function noSnd() { toast(navigator.onLine === false ? '沒有網路，連上後再點一次' : '這段錄音暫時播不出來，請再點一次'); }
   function clr() { if (window.MdSnd) window.MdSnd.stop(); /* 組合音另有播放器，換音或關字卡時要一起停 */ if (cur) cur.classList.remove('load', 'playing'); cur = null; }
   function seq(L) { var i = 0; (function nx() { if (i < L.length) { var x = L[i++]; play(x.dataset.play, x, nx); } })(); } // 依序播：每塊播完才播下一塊
