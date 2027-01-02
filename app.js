@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   var C = window.TJCore, E = C.Engine(window.TJ, null, window.TJV), $ = function (i) { return document.getElementById(i); }, main = $('main'), sheet = $('sheet'), sheetIn = $('sheetIn');
+  var RPU = 'https://script.google.com/macros/s/AKfycbzXwchI2_zx2-V0YzZ9G4vDz-NufTNxuwg462JPsHvRczgSI-WUhUGtFrtykO1pMMTICg/exec', rpOn = /^https:/.test(RPU); // 回報收件網址；空的時候不出現回報鈕
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
   var I = {
     spk: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>',
@@ -161,6 +162,7 @@
   }
   function enter() { var t = top1(); if (t.over) return; if (PS.length > 1 && isRun(t)) PS.pop(); else t.y = main.scrollTop; PS.push({ v: view, s: sub, over: 1 }); sync(); } // 從某頁開始一輪練習
   function up() {
+    if (rpBx && !rpBx.hidden) { rpClose(); return; }
     var q = $('tqrfull'), bg = document.querySelector('.vid.big'); if (q && !q.hidden) { q.click(); return; } if (bg) { bg.classList.remove('big'); fitAll(); return; }
     if (SK.length) { popSheet(); return; } if (PS.length < 2) return;
     PS.pop(); var p = top1(); show(p.v, p.s, p.k); fitAll(); /* 瀏覽器返回鍵不經過按鈕，要自己縮放 */ main.scrollTop = p.y || 0;
@@ -194,7 +196,7 @@
       '<button class="rgo" data-go="sound" data-sub="rule"><b>台語十大規則</b><span>先懂規則，發音就不會錯</span></button><div class="row vhm"><h2 class="sec">看影片學台語</h2><div class="vbt">' + favBn() + shufBn('all') + '</div></div><section class="prac vs">' + Object.keys(E.SER).map(function (k) { return '<button data-go="video" data-sub="' + k + '"><span class="ic2">🎬</span><b>' + E.SER[k][0] + '</b><span style="word-break:keep-all">' + E.SER[k][1].replace('主播', '主播<wbr>').replace('台語台南', '台語台<wbr>南') + '</span><small><i>' + n(E.V.filter(function (v) { return v.k === k; }).length) + ' 支</i></small></button>'; }).join('') + '</section>' +
       '<h2 class="sec">練習入口</h2><section class="prac">' + Object.keys(E.pool).map(function (t) { return '<button data-act="drill" data-t="' + t + '"><span class="ic2">' + ic[t] + '</span><b>' + C.TYPES[t] + '</b><small><i>' + n(did(t)) + ' / ' + n(E.pool[t].length) + '</i></small></button>'; }).join('') + '</section>' +
       '<h2 class="sec">詞彙主題</h2><section class="prac">' + E.themes.map(function (t, i) { return '<button data-go="words" data-sub="' + i + '"' + (i ? '' : ' class="core"') + '><span class="ic2">' + ti[i] + '</span><b>' + t + '</b><small><i>' + n(E.W.filter(function (w) { return w.th === i; }).length) + ' 詞</i></small></button>'; }).join('') + '</section>' +
-      '<footer>' + srcList() + '<span class="visit nw" id="visit">' + visitText() + '</span>' + (window.TJU ? '<span class="visit upd nw">網頁更新：<b>' + window.TJU + '時</b></span>' : '') + '<span class="visit nw cp">© 2026 詹宗龍（臺中明道中學）</span></footer></div>';
+      (rpOn ? '<a class="mgc" href="manage.html" aria-label="管理設定，需要密碼"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5M12 14.5v2.5"/></svg><b>管理設定</b><span>輸入密碼</span></a>' : '') + '<footer>' + srcList() + '<span class="visit nw" id="visit">' + visitText() + '</span>' + (window.TJU ? '<span class="visit upd nw">網頁更新：<b>' + window.TJU + '時</b></span>' : '') + '<span class="visit nw cp">© 2026 詹宗龍（臺中明道中學）</span></footer></div>';
     if (mem) toast('這個瀏覽器不能儲存，關閉後進度會消失');
   };
 
@@ -320,7 +322,7 @@
     var ws = v.w.map(byId).filter(Boolean), seg = v.g ? v.g.filter(function (g) { return g.length > 2; }) : [];
     return [vTitle(v) + (v.t ? ' <span class="tl vtl">' + esc(v.t).split(' ').map(function (x) { return '<span class="nw">' + x + '</span>'; }).join(' ') + '</span>' : ''),
       (ws.length ? '<div class="list">' + ws.map(function (w) { return item(w); }).join('') + '</div>' : '') + (seg.length ? '<div class="pair">' + seg.map(function (g) { return '<button data-pen="' + esc(g[0] + '|' + g[1]) + '">' + esc(g[0]) + ' <span class="tl">' + esc(g[1]) + '</span></button>'; }).join('') + '</div>' : '') +
-      '<p class="note"><span class="nw">來源：<a href="' + esc(E.SER[v.k][2]) + '" target="_blank" rel="noopener" style="color:inherit">' + E.SER[v.k][1] + '</a>，</span><span class="nw">著作權屬原單位。</span></p>'];
+      '<p class="note"><span class="nw">來源：<a href="' + esc(E.SER[v.k][2]) + '" target="_blank" rel="noopener" style="color:inherit">' + E.SER[v.k][1] + '</a>，</span><span class="nw">著作權屬原單位。</span>' + rpB() + '</p>'];
   }
   function openVideo(v, rp) { // rp＝隨機播放的範圍，由「隨機播放」鈕進來才自動播
     if (!v) return; var x = vHtml(v);
@@ -460,7 +462,7 @@
     o = o || {}; var c = E.byId[w.id], sd = C.sandhi(w.t, w.h, E.idx.sandhi[w.id] ? 'ok' : ''), acc = (window.TJ.acc || {})[w.id], a = w.a || 'tl:' + w.t;
     var exs = c ? c.s.slice(0, o.teach ? 1 : 3) : [], ac = '';
     if (acc && !o.teach) { var m = {}; acc.forEach(function (v, i) { (m[v] = m[v] || []).push(window.TJ.accH[i]); }); ac = '<h3>各地唸法</h3><div class="tags">' + Object.keys(m).map(function (k) { return '<span><b class="tl">' + esc(k) + '</b> ' + m[k].join('、') + '</span>'; }).join('') + '</div>'; }
-    return '<div class="wd' + (exs.length || ac ? '' : ' noex') + '" data-t="b"><div class="wh"><span class="hz">' + moeA(w.h, w.t, w.id) + '</span><span class="tl">' + esc(w.t) + '</span>' + dfH(w, 'df2') + '<span class="sp">' + spk(a) + '<button class="btn o" data-act="slow" aria-pressed="' + !!st.opt.slow + '">' + (st.opt.slow ? '慢速中' : '慢速') + '</button><button class="btn trb" data-act="trans">翻譯</button>' + (c ? favBtn('w' + w.id) : '') + '</span></div>' +
+    return '<div class="wd' + (exs.length || ac ? '' : ' noex') + '" data-t="b"><div class="wh"><span class="hz">' + moeA(w.h, w.t, w.id) + '</span><span class="tl">' + esc(w.t) + '</span>' + dfH(w, 'df2') + '<span class="sp">' + spk(a) + '<button class="btn o" data-act="slow" aria-pressed="' + !!st.opt.slow + '">' + (st.opt.slow ? '慢速中' : '慢速') + '</button><button class="btn trb" data-act="trans">翻譯</button>' + (c ? favBtn('w' + w.id) : '') + (o.teach ? '' : rpB()) + '</span></div>' +
       dfH(w, 'df') +
       '<div class="wtabs">' + [['b', '拼音'], ['a', '例句'], ['c', '跟讀'], ['t', '翻譯']].map(function (t) { return t[0] !== 'a' && sd.list.length > 8 ? '' : '<button class="chip' + (t[0] === 'b' ? ' on' : '') + '" data-act="wtab" data-k="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div><div class="cols">' + pbBox(sd.list.length) + '<div class="p1">' + sylTable(w) + '</div>' + sdBox(w, sd) + (ac ? '<div class="ac">' + ac + '</div>' : '') + '</div><div class="pa">' + (exs.length ? '<h3>例句</h3>' + exs.map(function (i) { var s = E.S[i]; return '<div class="ex">' + spk(s.a, 'sm') + '<div>' + sent(s.g) + '<p>' + esc(s.z) + '</p></div></div>'; }).join('') : '') + '</div></div>' +
       trBox(w, c) + vBtns(w) + (sd.list.length <= 8 ? micBox(w, sd, a) : '') +
@@ -633,7 +635,7 @@
     if (run.i >= run.items.length) return finish();
     var it = run.items[run.i]; run.tq = null; if (it.teach) return it.show ? teach(it.teach) : tqStart(it); if (it.card) return zcard(it); quest(it);
   }
-  function rtop() { return '<div class="rtop"><button class="xbtn" data-act="quit">結束</button>' + bar(run.i, run.items.length) + (run.items[run.i].key ? '<span class="lv d' + E.diff(run.items[run.i].key) + '" title="難易度">' + '易中難'[E.diff(run.items[run.i].key)] + '</span>' : '') + '<span>' + (run.i + 1) + ' / ' + run.items.length + '</span></div>'; }
+  function rtop() { return '<div class="rtop"><button class="xbtn" data-act="quit">結束</button>' + rpB() + bar(run.i, run.items.length) + (run.items[run.i].key ? '<span class="lv d' + E.diff(run.items[run.i].key) + '" title="難易度">' + '易中難'[E.diff(run.items[run.i].key)] + '</span>' : '') + '<span>' + (run.i + 1) + ' / ' + run.items.length + '</span></div>'; }
   /* ---------- 新詞用測驗學：意思→聲母→韻母→聲調→變調，一次考一塊；答錯馬上看到「你選什麼、正確是什麼」，錯的當場再考，這一輪最後再考一次 ---------- */
   function tqPlan(w, only) {
     var sd = C.sandhi(w.t, w.h, E.idx.sandhi[w.id] ? 'ok' : ''), L = sd.list, B = [], c, wt = function (k) { return (st.wk[k] || 0) * 2 + Math.random(); }, top = function (A) { return A.sort(function (a, b) { return b.p - a.p; })[0]; };
@@ -673,14 +675,14 @@
     }).join('') + '</div>';
   }
   function tqShow() {
-    tok++; clr(); try { au.pause(); } catch (e) {} var T = run.tq, b = T.B[T.q[0]], w = T.w, o = b.opts, long = o.some(function (x) { return x.z && x.z.length > (innerWidth < 900 ? 5 : 14); }); T.done = false;
+    tok++; clr(); try { au.pause(); } catch (e) {} var T = run.tq, b = T.B[T.q[0]], w = T.w, o = b.opts, long = o.some(function (x) { return x.z && x.z.length > (innerWidth < 900 ? 5 : 14); }); T.done = false; T.cur = b; T.mine = '';
     main.innerHTML = '<div class="run tq">' + rtop() + '<div class="qbox' + (long ? ' long' + (o.every(function (x) { return x.z.length <= 16; }) ? ' mid' : '') : '') + '"><div class="card ask"><h2>' + (b.bad ? '<span class="tag">再考</span> ' : '') + esc(b.ask) + '</h2><div class="stage"><div class="row tqa">' + spk(w.a || 'tl:' + w.t, 'big') + '<button class="btn o" data-act="slow">' + (st.opt.slow ? '慢速中' : '慢速') + '</button></div>' + (b.k !== 'm' && T.sd.list.length <= 8 ? tqTiles(T) : '<div class="hz fit" data-max="230">' + esc(w.h) + '</div>') + '</div></div><div class="opts ' + (long || o[0].tone ? '' : 'two') + '">' + o.map(function (x, i) { return optHtml(x, i, { type: 'tq' }); }).join('') + '</div></div><div class="fb" id="fb"><span class="say2"><span class="nw">新詞測驗，</span><span class="nw">第 ' + (T.B.length - T.q.length + 1) + ' / ' + T.B.length + ' 關</span></span></div></div>';
     fitAll(); auto(w.a || 'tl:' + w.t);
   }
   function tqSnd(b, o) { return b.k === 'i' ? 'my:initial/' + o.t : b.k === 'f' ? (E.Z.F[o.t] != null && o.t !== 'ooh' ? 'my:final/' + o.t : '') : o.tone ? tnA(o.tone, o.f) : ''; }
   function tqName(b, o) { return o.tone ? '第 ' + o.tone + ' 調（' + C.TONE[o.tone][0] + '）' : o.t ? '<span class="tl">' + esc(o.t) + '</span>（' + ((b.k === 'i' ? E.Z.I : E.Z.F)[o.t] || '韻母') + '）' : '「' + esc(o.z) + '」'; }
   function tqAns(n) {
-    var T = run.tq, b = T.B[T.q[0]], ok = n === b.ans, X = b.opts[n], Y = b.opts[b.ans], got = 0, h; if (T.done) return; T.done = true; today().q++;
+    var T = run.tq, b = T.B[T.q[0]], ok = n === b.ans, X = b.opts[n], Y = b.opts[b.ans], got = 0, h; if (T.done) return; T.done = true; T.mine = rpOpt(X); today().q++;
     if (ok) { b.ok = 1; if (!b.bad) { got = xp(2, 'k' + T.w.id + b.k + b.i); if (b.wk && st.wk[b.wk] && !T.it.only) { /* 同一輪補考不扣，下次學新詞答對才算記住 */ if (--st.wk[b.wk] < 1) delete st.wk[b.wk]; } } T.q.shift(); }
     else { got = 0; if (!b.bad) T.miss.push({ k: b.k, i: b.i, mine: X }); b.bad = 1; if (b.wk) st.wk[b.wk] = Math.min(9, (st.wk[b.wk] || 0) + 1); T.q.push(T.q.shift()); }
     run.xp += got; save(); main.querySelectorAll('.opt').forEach(function (e, i) { e.disabled = true; e.classList.add(i === b.ans ? 'r' : i === n ? 'x' : 'd'); });
@@ -789,7 +791,7 @@
     return '<span class="tl">' + esc(x.slice(0, p).join('')) + '<mark class="df0">' + esc(x.slice(p, x.length - q).join('') || '少') + '</mark>' + esc(q ? x.slice(-q).join('') : '') + '</span>';
   }
   function settle(ok, note) {
-    if (run.done) return; run.done = true; var q = run.q, got; today().q++; var dl = run.dl[E.diff(q.key)]; dl[1]++; if (ok) dl[0]++;
+    if (run.done) return; run.done = true; var q = run.q, got; run.mine = q.input ? $('ti').value : q.tiles ? run.pick.map(function (i) { return q.tiles[i][0]; }).join('') : q.opts ? rpOpt(q.opts[note]) : ''; today().q++; var dl = run.dl[E.diff(q.key)]; dl[1]++; if (ok) dl[0]++;
     if (q.w) grade(q.w.id, ok);
     if (ok) { got = xp(run.next === 'wrong' && st.wrong[q.key] ? 12 : 10); run.ok++; if (st.wrong[q.key]) delete st.wrong[q.key]; }
     else { got = xp(2); st.wrong[q.key] = day(); if (!run.again[q.key]) { run.again[q.key] = 1; run.miss.push(q); if (run.zn) run.items.push(E.fromKey(q.key)); if (run.retry && !run.rep[q.key]) { var ak = E.another(q.key, seenQ()), again = ak && E.fromKey(ak); if (again) { mark(ak); run.rep[ak] = 1; run.items.push(again); } } } }
@@ -843,6 +845,7 @@
     li('影片播放', '', '以官方播放器嵌入，著作權屬原單位；更新到 ' + (window.TJV ? window.TJV.day : ''));
     li('翻譯', '', '詹宗龍台語翻譯系統；標「網友」的講法來自 iTaigi 愛台語（CC0），整句合成音來自<span class="nw">意傳科技</span>', 'https://cyril-mingdao.github.io/taigi-translate/');
     li('學習進度', '', '只存在這台裝置');
+    if (rpOn) R.push('<li><b>問題回報</b>：發現錯誤，請按 ' + rpB() + '</li>');
     return '<ol class="src">' + R.join('') + '</ol>';
   }
   function visitText() { return '觸擊人次 <b>' + (visits ? visits.toLocaleString('zh-TW') : '…') + '</b>'; }
@@ -946,7 +949,7 @@
   function flash(L, i, open) {
     if (i >= L.length) { var d = due().length; main.className = ''; main.innerHTML = '<div class="done"><b class="n">' + L.length + '</b><p style="font-size:22px">個詞複習完了' + (d ? '，還有 ' + d + ' 個。' : '，今天的份都完成。') + '</p>' + lvCard() + '<button class="btn" data-go="' + (d ? 'review' : 'learn') + '">' + (d ? '繼續複習' : '學新詞') + '</button></div>'; flash.s = null; return; }
     var w = E.byId[L[i]], s = w.s.length ? E.S[w.s[0]] : null; flash.s = { L: L, i: i }; main.className = 'fix';
-    main.innerHTML = '<div class="run"><div class="rtop"><button class="xbtn" data-act="quit">結束</button>' + bar(i, L.length) + '<span>' + (i + 1) + ' / ' + L.length + '</span></div><div class="flash"><div class="card">' + '<span class="hz" style="font-size:clamp(46px,13dvh,130px);font-weight:900;line-height:1.1">' + esc(w.h) + '</span>' + (open ? '<div class="row" style="justify-content:center">' + spk(w.a) + '<span class="tl" style="font-size:30px">' + esc(w.t) + '</span></div><p style="font-size:clamp(18px,2.8dvh,28px);line-height:1.5">' + esc(w.d || '與華語同詞') + '</p>' + (s ? '<div class="ex" style="text-align:left">' + spk(s.a, 'sm') + '<div>' + sent(s.g) + '<p>' + esc(s.z) + '</p></div></div>' : '') : '<p style="font-size:20px;color:#555">先唸出來，再想意思。</p>') + '</div></div><div class="fb end">' + (open ? '<button class="btn w" data-act="fno">還不熟</button><button class="btn" data-act="fok">記得</button>' : '<button class="btn" data-act="fopen">看答案</button>') + '</div></div>';
+    main.innerHTML = '<div class="run"><div class="rtop"><button class="xbtn" data-act="quit">結束</button>' + rpB() + bar(i, L.length) + '<span>' + (i + 1) + ' / ' + L.length + '</span></div><div class="flash"><div class="card">' + '<span class="hz" style="font-size:clamp(46px,13dvh,130px);font-weight:900;line-height:1.1">' + esc(w.h) + '</span>' + (open ? '<div class="row" style="justify-content:center">' + spk(w.a) + '<span class="tl" style="font-size:30px">' + esc(w.t) + '</span></div><p style="font-size:clamp(18px,2.8dvh,28px);line-height:1.5">' + esc(w.d || '與華語同詞') + '</p>' + (s ? '<div class="ex" style="text-align:left">' + spk(s.a, 'sm') + '<div>' + sent(s.g) + '<p>' + esc(s.z) + '</p></div></div>' : '') : '<p style="font-size:20px;color:#555">先唸出來，再想意思。</p>') + '</div></div><div class="fb end">' + (open ? '<button class="btn w" data-act="fno">還不熟</button><button class="btn" data-act="fok">記得</button>' : '<button class="btn" data-act="fopen">看答案</button>') + '</div></div>';
     fitAll(); if (open) auto(w.a);
   }
   V.mine = function () {
@@ -959,7 +962,57 @@
   };
 
   /* ---------- 事件 ---------- */
+  /* ---------- 回報：自動帶入是哪一題、哪張卡，使用者只選原因（v30；收件程式 tools/回報/Code.gs） ---------- */
+  function rpB() { return rpOn ? '<button class="rpb" data-act="rp" title="這裡有錯，告訴老師">回報</button>' : ''; }
+  function rpOpt(o) { return !o ? '' : o.h || o.z || o.t || (o.tone ? '第 ' + o.tone + ' 調' : ''); }
+  function rpAt() { // id 前綴：q 題目、n 新詞測驗、w 詞卡、v 影片、z 從零圖卡、p 頁面；title 給老師看，show 給使用者看（不可洩漏答案）
+    var k = SK.length ? SK[SK.length - 1].key : '', wid = function (w) { return 'w:' + w.h + '|' + w.t; }, w, v, q, it, T;
+    if (k[0] === 'w') return { id: 'w:' + k.slice(1), kind: '詞卡', title: k.slice(1).replace('|', ' '), show: '詞卡「' + k.slice(1).split('|')[0] + '」' };
+    if (k[0] === 'v') { v = E.vById[k.slice(1)]; return { id: 'v:' + v.id, kind: '影片', title: E.SER[v.k][0] + ' ' + v.h, show: '影片「' + v.h + '」' }; }
+    if (run && (it = run.items[run.i])) {
+      if (T = run.tq) return { id: 'n:' + T.w.h + '|' + T.w.t, kind: '新詞測驗', title: T.w.h + ' ' + T.w.t + '｜' + T.cur.ask, show: '這一題：' + T.cur.ask, mine: T.mine || '' };
+      if (w = it.teach) return { id: wid(w), kind: '詞卡', title: w.h + ' ' + w.t, show: '詞卡「' + w.h + '」' };
+      if (it.card) return { id: 'z:' + (run.zn || 0), kind: '從零圖卡', title: '第 ' + run.zn + ' 課第 ' + (it.at + 1) + ' 頁', show: '第 ' + run.zn + ' 課圖卡' };
+      q = run.q; w = q.s ? q.s.han : q.p ? q.p.han : q.w ? q.w.h + ' ' + q.w.t : q.u ? q.u.h + ' ' + q.u.t : q.z ? q.z.h + ' ' + q.z.t : q.v ? q.v.h : q.r ? window.TJ.R[q.r.i].t.replace(/\|/g, '') : '';
+      return { id: 'q:' + q.key, kind: '題目', title: C.TYPES[q.type] + '｜' + w, show: '這一題：' + q.ask, mine: run.done ? run.mine : '' };
+    }
+    if (flash.s && view === 'review' && main.querySelector('.flash')) { w = E.byId[flash.s.L[flash.s.i]]; return { id: wid(w), kind: '詞卡', title: w.h + ' ' + w.t, show: '詞卡「' + w.h + '」' }; }
+    k = TABS.filter(function (t) { return t[0] === view; })[0][1]; return { id: 'p:' + view + (sub != null ? '/' + sub : ''), kind: '頁面', title: k, show: '「' + k + '」這一頁' };
+  }
+  var rpBx = null, rpBusy = false, rpF = null, rpAtNow = null;
+  function rpDay() { var d = day(); try { var o = JSON.parse(localStorage.getItem('taigi-self-report')); if (o && o.d === d) return o; } catch (e) {} return { d: d, n: 0, k: [] }; }
+  function rpDev() { // 匿名裝置代碼：亂數，不含個人資料，只用來分辨是不是同一台裝置
+    var v = rpDev.v || ''; if (!v) try { v = localStorage.getItem('taigi-self-report-dev') || ''; } catch (e) {}
+    if (!/^d[a-z0-9]{7}$/.test(v)) { v = 'd' + Array.from(crypto.getRandomValues(new Uint8Array(7)), function (x) { return 'abcdefghijkmnpqrstuvwxyz23456789'[x & 31]; }).join(''); try { localStorage.setItem('taigi-self-report-dev', v); } catch (e) {} }
+    return rpDev.v = v;
+  }
+  function rpClose() { rpBx.hidden = true; $('app').inert = sheet.inert = false; if (rpF && rpF.isConnected) rpF.focus({ preventScroll: true }); }
+  function rpSend(why, note) {
+    if (rpBusy) return; var a = rpAtNow, o = rpDay(), k = a.id + '|' + why, c = new AbortController(), tm;
+    if (why !== '其他' && o.k.indexOf(k) >= 0) { rpClose(); toast('這裡今天回報過了，感謝你'); return; }
+    if (o.n >= 20) { rpClose(); toast('今天回報夠多了，明天再來'); return; }
+    rpBusy = true; rpBx.classList.add('busy'); tm = setTimeout(function () { c.abort(); }, 20000);
+    fetch(RPU, { method: 'POST', signal: c.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ id: a.id, kind: a.kind, title: a.title.slice(0, 80), mine: (a.mine || '').slice(0, 60), scr: innerWidth + 'x' + innerHeight, ver: window.TJU || '', why: why, note: note || '', dev: rpDev() }) })
+      .then(function (r) { return r.json(); }).then(function (j) {
+        var m = { paused: '目前暫停回報', busy: '今天收滿了', item: '這一題收滿了', other: '今天收滿了', dev: '今天回報夠多了', blocked: '這台不能回報' }[j.error];
+        if (!j.ok && !m) throw 0; if (j.ok) { o.n++; if (why !== '其他') o.k.push(k); try { localStorage.setItem('taigi-self-report', JSON.stringify(o)); } catch (e) {} }
+        rpClose(); toast(j.ok ? '收到了，感謝你！' : m);
+      }).catch(function () { toast('沒有送出去，請再按一次'); }).then(function () { clearTimeout(tm); rpBusy = false; rpBx.classList.remove('busy'); });
+  }
+  function rpOpen() {
+    clr(); try { au.pause(); } catch (e) {} stopRec(); clearTimeout(tqAns.t); /* 答對自動往下的計時先停 */ rpF = document.activeElement; var a = rpAtNow = rpAt(), q = a.kind === '題目' || a.kind === '新詞測驗';
+    if (!rpBx) {
+      rpBx = document.createElement('div'); rpBx.className = 'rp'; rpBx.setAttribute('role', 'dialog'); rpBx.setAttribute('aria-modal', 'true'); rpBx.setAttribute('aria-label', '回報問題'); document.body.insertBefore(rpBx, $('toast'));
+      rpBx.addEventListener('click', function (e) { var b = e.target.closest('button'); if (e.target === rpBx || b && b.className === 'rp-x') rpClose(); else if (b && b.dataset.why) rpSend(b.dataset.why, rpBx.querySelector('input').value.trim()); e.stopPropagation(); });
+      rpBx.addEventListener('submit', function (e) { e.preventDefault(); e.stopPropagation(); var v = rpBx.querySelector('input').value.trim(); if (v) rpSend('其他', v); else toast('先寫哪裡有問題'); });
+      window.addEventListener('keydown', function (e) { if (rpBx.hidden) return; e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); rpClose(); } }, true);
+    }
+    rpBx.innerHTML = '<div class="rp-c"><div class="rp-h"><b>哪裡有問題？</b><button type="button" class="rp-x" aria-label="關閉">✕</button></div><p class="rp-at">' + esc(a.show) + '</p><div class="rp-g">' + [q ? '答案不對' : '畫面跑掉', '發音不對', '文字不對', '播不出來'].map(function (w) { return '<button type="button" data-why="' + w + '">' + w + '</button>'; }).join('') + '</div><form class="rp-f"><input maxlength="100" placeholder="其他問題" aria-label="其他問題，請不要寫姓名" autocomplete="off"><button>送出</button></form><p class="rp-n"><span class="nw">請別寫姓名。</span><span class="nw">會記錄畫面大小</span><span class="nw">和匿名裝置代碼。</span></p></div>';
+    rpBx.hidden = false; $('app').inert = sheet.inert = true; rpBx.querySelector('.rp-g button').focus({ preventScroll: true });
+  }
+
   var ACT = {
+    rp: function () { rpOpen(); },
     rec: function (b) { rec1(b); },
     mine: function (b) { var u = b.closest('.mic')._u; if (!u) return; tok++; clr(); try { au.pause(); } catch (e) {} if (myA) myA.pause(); myA = new Audio(u); myA.play().catch(function () { toast('播不出來，請再錄一次'); }); },
     vplay: function (b) { var el = b.closest('.vid'), c = el._c; if (!c || !c.play) return; if (c.on) { c.pause(); return; } tok++; clr(); try { au.pause(); } catch (e) {} c.play(); if (E.vById[el.dataset.v].f) { setTimeout(function () { if (el._c === c && !c.on) toast('請點影片中間的播放鈕'); else if (el._c === c) saw(el.dataset.v, el); }, 1200); return; } saw(el.dataset.v, el); },
@@ -1031,4 +1084,8 @@
   hist = history.state && history.state.d || 0; if (h[0] === 'home' || !V[h[0]]) h = [];
   if (h[0]) { if (h[1] != null && (h[0] === 'words' || h[0] === 'zero')) PS.push({ v: h[0], s: null }); PS.push({ v: h[0], s: h[1] == null ? null : h[1] }); show(h[0], h[1]); } else show('home');
   sync();
+  (function () { // ?rp=回報代碼：老師從試算表直接打開被回報的那一題、詞卡或影片
+    var m = /[?&]rp=([^&]+)/.exec(location.search), k, t, v, q; if (!m) return; try { k = decodeURIComponent(m[1]); } catch (e) { return; } t = k[0]; v = k.slice(2);
+    if (t === 'q' && (q = E.fromKey(v))) { enter(); start({ items: [q], next: 'lesson', more: '學新詞' }); } else if (t === 'w' || t === 'n') pen(v); else if (t === 'v') openVideo(E.vById[v]); else if (t === 'z') go('zero', v); else if (t === 'p') go(v.split('/')[0], v.split('/')[1]);
+  })();
 })();
