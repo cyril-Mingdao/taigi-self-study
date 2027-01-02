@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>加密頁面</title>
-<style>*{box-sizing:border-box}i{display:inline-block;font-style:normal}#msg{text-wrap:balance}label input{flex:none}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#111;color:#fff;font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}.card{width:min(92vw,480px);background:#1c1c1c;border:2px solid #ffd400;border-radius:20px;padding:28px}h1{color:#ffd400;margin:0 0 8px}p{color:#ccc;line-height:1.6}input[type=password]{width:100%;padding:13px;border-radius:12px;border:1px solid #555;font-size:17px}label{display:flex;gap:8px;align-items:center;margin:14px 0;color:#ddd}button{width:100%;padding:13px;border:0;border-radius:12px;background:#ffd400;color:#111;font-weight:700;font-size:17px;cursor:pointer}.sub{background:transparent;color:#ffd400;border:1px solid #ffd400;margin-top:10px}#msg{color:#ff8a80;min-height:24px}.warn{font-size:13px;color:#999}[hidden]{display:none!important}#form input{margin-bottom:10px}#panel{border-top:1px solid #444;margin-top:16px}#amsg{min-height:24px;margin-bottom:0;text-wrap:balance}button:disabled{opacity:.5}body{padding:12px 0;box-sizing:border-box}</style></head>
+<style>*{box-sizing:border-box}i{display:inline-block;font-style:normal}#msg{text-wrap:balance}label input{flex:none}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#111;color:#fff;font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}.card{width:min(92vw,480px);background:#1c1c1c;border:2px solid #ffd400;border-radius:20px;padding:28px}h1{color:#ffd400;margin:0 0 8px}p{color:#ccc;line-height:1.6}input[type=password]{width:100%;padding:13px;border-radius:12px;border:1px solid #555;font-size:17px}label{display:flex;gap:8px;align-items:center;margin:14px 0;color:#ddd}button{width:100%;padding:13px;border:0;border-radius:12px;background:#ffd400;color:#111;font-weight:700;font-size:17px;cursor:pointer}.sub{background:transparent;color:#ffd400;border:1px solid #ffd400;margin-top:10px}#msg{color:#ff8a80;min-height:24px}.warn{font-size:13px;color:#999}[hidden]{display:none!important}#form input{margin-bottom:10px}#panel{border-top:1px solid #444;margin-top:16px}#amsg{min-height:24px;margin-bottom:0;text-wrap:balance}button:disabled{opacity:.5}body{padding:12px 0;box-sizing:border-box}#open:disabled,#pw:disabled{opacity:.5;cursor:not-allowed}#msg{font-variant-numeric:tabular-nums}</style></head>
 <body><main class="card"><h1>🔐 加密頁面</h1><p>請輸入密碼開啟內容。</p>
 <input id="pw" type="password" autocomplete="current-password" placeholder="輸入密碼">
 <label><input id="remember" type="checkbox"><span><i>在此瀏覽器記住密碼，</i><i>下次自動開啟</i></span></label>
@@ -24,8 +24,8 @@ async function rawDecrypt(password){
  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(IV)},key,b64(DATA));
  return new TextDecoder().decode(plain);
 }
-async function tryOpen(password,fromSaved){
- try{msg.textContent='解密中…';const html=await decrypt(password);
+async function openPage(password,fromSaved){
+ try{msg.textContent='解密中…';const html=await decrypt(password);Limit.clear();
   if(remember.checked)localStorage.setItem(KEY,password);else if(!fromSaved)localStorage.removeItem(KEY);
   /*            */
   let out=html;
@@ -35,7 +35,7 @@ async function tryOpen(password,fromSaved){
   else out=inject+out;
   
   document.open();document.write(out);document.close();
- }catch(e){msg.textContent=e.net||(fromSaved?'密碼已經更改，請輸入新密碼。':'密碼錯誤，請再試一次。');if(fromSaved&&!e.net){localStorage.removeItem(KEY);forget.hidden=true;remember.checked=false;}}
+ }catch(e){msg.textContent=e.net||(fromSaved?'密碼已經更改，請輸入新密碼。':Limit.fail(e,fromSaved));if(fromSaved&&!e.net){localStorage.removeItem(KEY);forget.hidden=true;remember.checked=false;}}
 }
 /*! 加密頁「管理者改密碼」— © 2026 詹宗龍（臺中明道中學）保留一切權利。
    內容用隨機的內容鑰匙加密；密碼只鎖那把鑰匙。鎖（wrap）放 Firebase webLocks/<代號>，改密碼＝換鎖，網頁不用重新加密。 */
@@ -67,9 +67,26 @@ $i('form').onsubmit=async e=>{e.preventDefault();const a=$i('n1').value;
  try{let k=cp;if(!k)try{k=await unseal($i('old').value,await getWrap())}catch(x){say(x.net||'目前的密碼不對，請再輸入一次。');return}
   const w=await seal(a,k),r=await fetch(await dbUrl('','?auth='+token),{method:'PATCH',body:JSON.stringify({wrap:w,key:k})});
   if(r.status===401||r.status===403){reset();say('驗證已經過期，請重新驗證帳號。');return}if(!r.ok)throw Error();
-  if(await getWrap()!==w)throw Error();localStorage.removeItem(KEY);forget.hidden=true;remember.checked=false;pw.value='';reset();say('密碼已更改，請用新密碼開啟。',1)
+  if(await getWrap()!==w)throw Error();localStorage.removeItem(KEY);forget.hidden=true;remember.checked=false;pw.value='';Limit.clear();reset();say('密碼已更改，請用新密碼開啟。',1)
  }catch(x){say('更改失敗，請檢查網路後再試一次。')}finally{$i('save').disabled=false}};
 function reset(){token=cp='';$i('form').reset();$i('form').hidden=true;$i('gsi').hidden=false}
+/*! 輸入錯誤 5 次鎖 30 分鐘 — © 2026 詹宗龍（臺中明道中學）。次數記在這個瀏覽器，只擋亂猜；真正的保護是密碼長度。 */
+const Limit=(()=>{const MAX=5,MS=18e5,K='weblock-fail:'+location.pathname,$=i=>document.getElementById(i);let mem={n:0,t:0},timer;
+ /* n＝連續錯幾次，t＝最後一次輸錯的時間；超過 30 分鐘就重新算 */
+ const get=()=>{let d=mem;try{d=JSON.parse(localStorage.getItem(K))||{n:0,t:0}}catch(e){}const age=Date.now()-d.t;return d.n>0&&age<MS?{n:d.n,t:Math.min(d.t,Date.now())}:{n:0,t:0}};
+ const put=d=>{mem=d;try{d.n?localStorage.setItem(K,JSON.stringify(d)):localStorage.removeItem(K)}catch(e){}};
+ const show=()=>{clearTimeout(timer);const d=get(),on=d.n>=MAX,was=$('pw').disabled;$('pw').disabled=$('open').disabled=on;
+  if(on){const s=Math.ceil((d.t+MS-Date.now())/1e3);$('msg').innerHTML=`<i>輸入錯誤 ${MAX} 次，</i><i>請等 ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} 後再試。</i>`;timer=setTimeout(show,500)}
+  else if(was)$('msg').textContent='可以重新輸入密碼了。';return on};
+ const fail=(e,saved)=>{if(saved||e.name!=='OperationError')return saved?'密碼錯誤，請再試一次。':'無法開啟，請重新整理再試。';
+  const d=get();d.n++;d.t=Date.now();put(d);setTimeout(show);return `密碼錯誤，還可以試 ${Math.max(0,MAX-d.n)} 次。`};
+ addEventListener('storage',e=>{if(e.key===K)show()});
+ return{show,fail,clear(){put({n:0,t:0});show()}}})();
+let opening=false;
+async function tryOpen(password,fromSaved){if(opening)return;
+ if(!fromSaved){if(Limit.show())return;if(!password){msg.textContent='請輸入密碼。';return}}
+ opening=true;try{await openPage(password,fromSaved)}finally{opening=false}}
+Limit.show();
 document.getElementById('open').onclick=()=>tryOpen(pw.value,false);
 pw.addEventListener('keydown',e=>{if(e.key==='Enter')tryOpen(pw.value,false)});
 forget.onclick=()=>{localStorage.removeItem(KEY);pw.value='';remember.checked=false;forget.hidden=true;msg.textContent='已清除儲存的密碼。'};
